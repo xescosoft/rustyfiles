@@ -114,6 +114,7 @@ pub mod desktop_colour;
 pub mod statepipe;
 pub mod compat;
 pub mod folder_custom;
+pub mod fork_setup;
 pub mod fp_guard;
 pub mod fileactions;
 pub mod fileinfo;

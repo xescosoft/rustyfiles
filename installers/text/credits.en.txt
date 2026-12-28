@@ -1,0 +1,11 @@
+{NAME}
+
+Based on rustyfiles, made by Özer Güzel.
+https://github.com/gelenmedya/rustyfiles
+
+{NAME} is a modified, unofficial version made by {PUBLISHER}. The original author does not make or support it.
+
+rustyfiles is distributed under the MIT License, © Özer Güzel. The program also includes the work of other authors, under their own licences: they are in the program's folder, in the files LICENSE and THIRD-PARTY-NOTICES.md, and in About.
+
+Installer made with Inno Setup, by Jordan Russell and Martijn Laan.
+https://jrsoftware.org

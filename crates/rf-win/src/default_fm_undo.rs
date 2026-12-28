@@ -29,9 +29,13 @@ pub const PROGID: &str = rf_brand::PROGID;
 /// Name under RegisteredApplications (`ms-settings:defaultapps?registeredAppUser=rustyfiles`).
 pub const APP_NAME: &str = rf_brand::NAME;
 
-/// `Software` for `Software\Classes` (tests use a scratch root).
-pub fn software_root(classes_root: &str) -> &str {
-    classes_root.strip_suffix(r"\Classes").unwrap_or(classes_root)
+/// `Software` for `Software\Classes` (tests use a scratch root), and `<user>\Software` for `<user>_Classes`, which is how HKEY_USERS
+/// has another user's classes (see `fork_setup`).
+pub fn software_root(classes_root: &str) -> String {
+    match classes_root.strip_suffix("_Classes") {
+        Some(user) => format!(r"{user}\Software"),
+        None => classes_root.strip_suffix(r"\Classes").unwrap_or(classes_root).to_string(),
+    }
 }
 
 pub fn unregister_app(classes_root: &str) {

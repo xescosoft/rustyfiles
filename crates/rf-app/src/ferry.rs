@@ -494,7 +494,8 @@ fn toasts_usable() -> bool {
     #[cfg(target_os = "linux")]
     return rf_win::toast_post::available();
     #[cfg(not(target_os = "linux"))]
-    dirs::data_dir().is_some_and(|d| d.join(r"Microsoft\Windows\Start Menu\Programs").join(rf_brand::LINK).exists())
+    // (our installer puts it in every user's Start menu when it installs for all of them)
+    [dirs::data_dir(), std::env::var_os("ProgramData").map(Into::into)].into_iter().flatten().any(|d| d.join(r"Microsoft\Windows\Start Menu\Programs").join(rf_brand::LINK).exists())
 }
 
 fn toast_question(q: &Question, cx: &App) -> bool {

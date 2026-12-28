@@ -201,6 +201,32 @@ pub fn uninstall(sid: &str) -> u32 {
     if task.is_ok() { exit::OK } else { exit::FAILED }
 }
 
+/// Our installer's uninstall for all users: every user's tasks (the helper's, and the start at sign-in that rf-win's `dialogs` makes)
+/// and the Program Files copy.
+pub fn remove_for_all_users() -> bool {
+    if !is_elevated() {
+        return false;
+    }
+    let Ok(folder) = root_folder() else { return false };
+    let Ok(tasks) = (unsafe { folder.GetTasks(0) }) else { return false };
+    let n = unsafe { tasks.Count() }.unwrap_or(0);
+    // (the names first: the list moves as tasks go)
+    let names: Vec<BSTR> = (1..=n).filter_map(|i| unsafe { tasks.get_Item(&VARIANT::from(i)).and_then(|t| t.Name()).ok() }).collect();
+    let mut ok = true;
+    for name in names {
+        let text = name.to_string();
+        if text.starts_with(&format!("{} helper ", rf_brand::ID)) || text.starts_with(&format!("{} start (", rf_brand::ID)) {
+            ok &= unsafe { folder.DeleteTask(&name, 0) }.is_ok();
+        }
+    }
+    let exe = installed_exe();
+    if exe.exists() && std::fs::remove_file(&exe).is_err() {
+        delete_at_reboot(&exe);
+    }
+    let _ = std::fs::remove_dir(exe.parent().expect("a folder"));
+    ok
+}
+
 /// Whether another user's helper task is still registered.
 fn other_tasks_left() -> bool {
     let Ok(folder) = root_folder() else { return true };

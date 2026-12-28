@@ -91,7 +91,7 @@ pub fn startup() {
 
 /// Registrations that are on follow this install: the default file manager, DirectLook's start
 /// with Windows, and the Open/Save dialog DLL (a per-build copy).
-fn after_install_or_update() {
+pub(crate) fn after_install_or_update() {
     let Ok(me) = std::env::current_exe().map(|e| rf_win::package::launch_path(&e)) else { return };
     if rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES) {
         let _ = rf_win::default_fm::enable(&me.display().to_string(), rf_win::default_fm::CLASSES);
@@ -127,7 +127,7 @@ fn remember_dialogs_turned_off() {
 }
 
 /// Everything rustyfiles changed in Windows goes back (settings in %APPDATA% stay).
-fn before_uninstall() {
+pub(crate) fn before_uninstall() {
     let classes = rf_win::default_fm::CLASSES;
     if rf_win::default_fm::is_enabled(classes) {
         let _ = rf_win::default_fm::disable(classes);

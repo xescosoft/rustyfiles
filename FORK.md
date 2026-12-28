@@ -128,7 +128,7 @@ El programa pot sortir amb més d'una marca. Xesco Files n'és una.
 - [ ] Eines: Rust 1.100 o posterior, Visual Studio Build Tools (C++) i `vpk` (Velopack).
 - [x] Nom visible: Xesco Files, separat. Junt (`XescoFiles`) només en noms tècnics: exe, carpetes i registre.
 - [ ] Icones pròpies de cada marca.
-- [ ] Script d'Inno Setup 6 per a la modalitat normal.
+- [x] Script d'Inno Setup 6 per a la modalitat normal: [`docs/fork/installador.md`](docs/fork/installador.md).
 - [ ] Desinstal·lar net: en el codi actual, desfer els canvis de Windows depèn de Velopack i només afecta l'usuari que desinstal·la.
 - [x] Actualitzador de l'autor apagat. Per tenir-ne un de nostre: clau `updates` de la marca.
 - [x] Identitat pròpia: carpetes, configuració i claus de registre, perquè convisqui amb l'original.

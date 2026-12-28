@@ -46,6 +46,8 @@ mod bench_view;
 mod fast_start;
 mod brand;
 mod fork_about;
+#[cfg(windows)]
+mod fork_setup;
 mod ui_font;
 mod settings_bundle;
 mod settings_transfer;
@@ -1661,6 +1663,11 @@ pub fn main() {
     // `--shell-probe`: what the shell host finds, windowless and read-only, before anything else is done (see shell::probe)
     if std::env::args().nth(1).as_deref() == Some(shell::probe::ARG) {
         std::process::exit(shell::probe::run());
+    }
+    // our own installer's calls (Velopack's hooks are for its own)
+    #[cfg(windows)]
+    if let Some(code) = fork_setup::run() {
+        std::process::exit(code);
     }
     // Velopack (installer / updater): first, it may run an install hook and exit
     installer::startup();

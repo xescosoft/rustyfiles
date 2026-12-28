@@ -10,5 +10,6 @@ El repositori és públic: no posar-hi contrasenyes, claus, dades personals ni i
 ## Índex
 
 - [Marques](marques.md): com es fan les versions amb nom i icona propis.
+- [Instal·lador](installador.md): com es fa i com desfà els canvis en desinstal·lar.
 
 Cada document nou s'afegeix a aquesta llista.

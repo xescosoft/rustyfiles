@@ -1,0 +1,38 @@
+# Instal·lador normal
+
+Fet amb Inno Setup 6. Un instal·lador x64 per marca, a `installers/propis/<versió>/` (git no el puja).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File brands\build.ps1 xesco-files
+powershell -ExecutionPolicy Bypass -File installers\build.ps1 xesco-files
+```
+
+| Peça | On |
+|---|---|
+| Script d'Inno Setup | `installers/setup.iss` |
+| Crèdits en català, castellà i anglès | `installers/text/` |
+| Tancar, seguir una actualització i desfer canvis | `crates/rf-app/src/fork_setup.rs`, `crates/rf-win/src/fork_setup.rs` |
+
+## Què fa
+
+- Pregunta per a qui, mostra la llicència MIT i els crèdits, i pregunta carpeta i icona a l'escriptori (sense marcar).
+- No canvia el gestor de fitxers de Windows.
+- Si ja hi és, actualitza a la mateixa carpeta i amb la mateixa modalitat. Tanca el programa si està obert.
+- No deixa tenir-lo dues vegades: avisa si ja hi és per a tots, només per a l'usuari o amb Velopack.
+- Vol Windows 10 1809 o posterior.
+
+## Desinstal·lar
+
+Abans d'esborrar res, l'exe s'executa amb `--setup-undo` i desfà el que ha canviat a Windows. És el pas important: si una carpeta
+queda apuntant a un programa esborrat, Windows no obre cap carpeta.
+
+- **Només per a mi:** desfà els canvis de l'usuari.
+- **Per a tots** (`--all-users`, amb administrador): els de tots els usuaris del PC. Si un usuari no té la sessió oberta, n'obre el
+  registre un moment. També treu les tasques programades i l'ajudant d'administrador.
+- Si alguna cosa no s'ha pogut desfer, ho diu i pregunta si es continua.
+- La configuració de cada usuari es queda, com a l'original. Els complements només s'esborren per a l'usuari que desinstal·la.
+
+## Regles
+
+- **No canviar mai `AppId`** (`Xescosoft.<id>`) un cop publicat: és com una actualització troba la instal·lació.
+- Sense signatura de codi, SmartScreen avisarà.
