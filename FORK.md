@@ -88,12 +88,27 @@ Va a [`docs/fork/`](docs/fork/README.md). La resta de `docs/` és de l'autor i n
 Objectiu: un sol instal·lador x64 per a Windows 11 i Windows 10. L'autor diu que Windows 10 funciona però està menys
 provat i perd alguns efectes, com Mica. Cal provar cada versió nostra als dos sistemes.
 
-Ha de ser un instal·lador amb assistent, no silenciós com l'original:
+Hi haurà dues modalitats del mateix programa:
 
-- Preguntar si s'instal·la només per a l'usuari actual o per a tots els usuaris (aquest cas demana administrador).
-- Preguntar carpeta, accessos directes i si es vol com a gestor de fitxers per defecte (desmarcat).
-- Mostrar la llicència i els crèdits de l'autor original.
-- Desinstal·lar-ho tot net.
+| | Normal (Inno Setup) | Velopack |
+|---|---|---|
+| Per a qui | Tots els usuaris (per defecte) o només l'actual | Només l'usuari actual |
+| Carpeta | Arxius de programa, o la de l'usuari | `%LOCALAPPDATA%` |
+| Administrador | Sí, per a tots els usuaris | No |
+| Pregunta | Sí, assistent complet | No |
+| Actualitzar | Executar l'instal·lador nou | Sol, des de les nostres Releases |
+
+Primer es fa la normal. La de Velopack necessita Releases pròpies per actualitzar-se.
+
+L'instal·lador normal:
+
+- Pregunta per a qui s'instal·la, carpeta i icona a l'escriptori. Si ja hi és, actualitza a la mateixa carpeta.
+- Mostra la llicència MIT i els crèdits de l'autor original.
+- No porta el logo de Xescosoft.
+- No toca el gestor de fitxers per defecte: és un ajust de cada usuari i es tria dins del programa.
+- Les dues modalitats s'han de detectar entre elles, per no quedar instal·lades alhora sense voler.
+
+Arxius de programa no fa anar el programa més lent. Configuració, índex i complements van a les carpetes de cada usuari.
 
 Els instal·ladors van a [`installers/`](installers/README.md).
 
@@ -101,7 +116,8 @@ Els instal·ladors van a [`installers/`](installers/README.md).
 
 - [ ] Eines: Rust 1.100 o posterior, Visual Studio Build Tools (C++) i `vpk` (Velopack).
 - [ ] Decidir nom i logo.
-- [ ] Triar l'eina de l'instal·lador. Velopack, tal com el fa servir l'autor, instal·la per usuari i sense preguntar; per a tots els usuaris cal repensar també l'actualitzador.
+- [ ] Script d'Inno Setup 6 per a la modalitat normal.
+- [ ] Desinstal·lar net: en el codi actual, desfer els canvis de Windows depèn de Velopack i només afecta l'usuari que desinstal·la.
 - [ ] Actualitzador: `REPO`, `NIGHTLY_REPO` i l'API de Releases a `crates/rf-app/src/installer.rs`. Si no, la nostra versió es pot substituir per l'oficial.
 - [ ] Identitat pròpia: `packId` de Velopack, carpeta d'instal·lació, carpeta de configuració i claus de registre, perquè convisqui amb l'original.
 - [ ] Metadades de l'exe (`CompanyName`, `ProductName`): `build.rs` dels crates i opcions de `vpk`.
