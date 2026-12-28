@@ -3764,9 +3764,10 @@ pub fn glass_available() -> bool {
 static GLASS_CPU_RENDERER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static GLASS_NO_DEVICE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether HyperGlass can be drawn now (see [`GLASS_CPU_RENDERER`]).
+/// Whether HyperGlass can be drawn now (see [`GLASS_CPU_RENDERER`]). Never on a Windows 10 before 2004, where the glass would show
+/// its own window, black, instead of what is behind it.
 pub fn glass_gpu() -> bool {
-    !GLASS_CPU_RENDERER.load(Ordering::Relaxed) && !GLASS_NO_DEVICE.load(Ordering::Relaxed)
+    rf_win::osver::captures_leave_windows_out() && !GLASS_CPU_RENDERER.load(Ordering::Relaxed) && !GLASS_NO_DEVICE.load(Ordering::Relaxed)
 }
 
 /// The interface is drawn by the CPU (the renderer setting).

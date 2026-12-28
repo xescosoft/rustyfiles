@@ -23,6 +23,29 @@ pub fn build() -> u32 {
     *BUILD.get_or_init(|| read_build().unwrap_or(0))
 }
 
+/// The first build that can leave a window out of what is captured of the screen (Windows 10 2004). Before it the same request is
+/// taken without an error, and the window is captured as a black one.
+pub const CAPTURE_EXCLUDE_BUILD: u32 = 19041;
+
+/// Whether HyperGlass can see the screen behind its own window. An unread build counts as yes, as before.
+pub fn captures_leave_windows_out() -> bool {
+    captures_leave_windows_out_on(build())
+}
+
+fn captures_leave_windows_out_on(build: u32) -> bool {
+    build == 0 || build >= CAPTURE_EXCLUDE_BUILD
+}
+
+#[cfg(test)]
+mod capture_tests {
+    #[test]
+    fn a_window_is_left_out_of_captures_from_windows_10_2004_on() {
+        let on = super::captures_leave_windows_out_on;
+        assert!(!on(17763) && !on(18363));
+        assert!(on(19041) && on(19045) && on(26100) && on(0));
+    }
+}
+
 /// Whether this is Windows 11 (build 22000 or later).
 pub fn is_win11() -> bool {
     build() >= WIN11_BUILD

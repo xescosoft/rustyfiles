@@ -570,6 +570,11 @@ pub struct QuickState {
     pub saver: bool,
 }
 
+/// Windows' page of "do not disturb": Windows 10 has it on a page of its own (Focus assist), Windows 11 among the notifications.
+fn focus_page(build: u32) -> &'static str {
+    if (1..rf_win::osver::WIN11_BUILD).contains(&build) { "ms-settings:quiethours" } else { "ms-settings:notifications" }
+}
+
 impl Quick {
     pub const ALL: [Quick; 8] = [Quick::Dark, Quick::Awake, Quick::Power, Quick::NightLight, Quick::Focus, Quick::Airplane, Quick::Project, Quick::Cast];
 
@@ -605,7 +610,7 @@ impl Quick {
     pub fn page(self) -> Option<&'static str> {
         match self {
             Quick::NightLight => Some("ms-settings:nightlight"),
-            Quick::Focus => Some("ms-settings:notifications"),
+            Quick::Focus => Some(focus_page(rf_win::osver::build())),
             Quick::Airplane => Some("ms-settings:network-airplanemode"),
             Quick::Cast => Some("ms-settings-connectabledevices:devicediscovery"),
             Quick::Dark | Quick::Awake | Quick::Power | Quick::Project => None,
@@ -1670,6 +1675,8 @@ mod tests {
         }
         assert_eq!(Quick::ALL.iter().filter(|q| q.page().is_some()).count(), 4);
         assert_eq!(Quick::NightLight.page(), Some("ms-settings:nightlight"));
+        assert_eq!((super::focus_page(19045), super::focus_page(22000)), ("ms-settings:quiethours", "ms-settings:notifications"));
+        assert_eq!(super::focus_page(0), "ms-settings:notifications", "an unread build");
         // energy saver holds the power mode: the button says so and opens energy saver's page instead of asking for a mode Windows
         // would undo; the other buttons are not touched by it
         let held = QuickState { saver: true, ..state };
