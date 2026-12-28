@@ -1,0 +1,55 @@
+# The values that bring the window and the Dock nearest to Windows 11. The program does not read this file by itself: these
+# keys are to be merged into the user's settings.toml (or applied by whatever offers the look). Names and values are those of
+# crates/rf-settings/src/lib.rs.
+#
+# dock_enabled is NOT here: switching the Dock on is the user's choice. The Dock values below take effect if they do.
+
+# ---- Look
+theme = "system"                      # light or dark as Windows is set
+theme_folder = "Familiar"             # the theme folder's name in the themes folder
+backdrop = "mica"                     # Mica behind the window, as File Explorer (plain colour where Windows has none)
+menu_material = "acrylic"             # menus on Acrylic, as Windows 11's
+accent_active_tab = false             # the open tab stays neutral
+accent_address_bar = false            # so does the address bar
+
+# ---- Window
+windows_file_explorer_theme = true    # File Explorer's arrangement: navigation, command bar, list
+explorer_metrics = true               # its measures: 12 px text, 28 px Details rows, 32 px sidebar rows
+toolbar_windows_icons = true          # command bar with Windows' own pictures
+sidebar_windows_icons = true          # sidebar and tabs with Windows' own pictures
+sidebar_drive_bars = false            # no capacity bars under the drives, as in File Explorer's navigation pane
+hide_app_name_in_title = true         # the window is titled with the folder's name alone
+show_statusbar = true                 # item count at the bottom
+toolbar_hidden = ["props", "filter"]  # File Explorer's bar has no properties or filter buttons (both stay in the menus)
+tab_terminal_button = false           # no terminal button on the tab
+preview_open = false                  # the preview pane starts closed, as File Explorer comes
+date_format = "system"                # dates as Windows writes them, not "2 minutes ago"
+
+# ---- Dock: one bar like Windows 11's taskbar
+dock_position = "bottom"              # at the bottom
+dock_reserve = true                   # maximised windows stop above it (the one-bar styles need it)
+dock_backdrop_always = true           # one full-width bar, always
+dock_maximized_backdrop = "solid"     # flat, opaque bar
+dock_bar_app_theme = true             # bar, icons' background and panels take the theme's colours
+dock_backdrop_hide_maximized = false  # the bar stays under a maximised window too
+dock_unified = false                  # not the single floating pill
+dock_edge_gap = 0                     # flush with the screen's edge
+dock_corner_radius = 0                # square ends
+dock_size = "medium"                  # 100 %: a 48 px bar, the height of Windows 11's taskbar
+dock_middle_low = true                # the app icons stay at the bar's height and do not grow
+dock_magnify = "highlight"            # a rounded plate under the pointer instead of magnification
+dock_left_centre = true               # Start and search right before the apps, all centred
+dock_left_centre_space = 0            # no room between them
+dock_search = "field"                 # a search box, as Windows 11 comes
+dock_active_accent = true             # accent mark under the app in front
+dock_labels = false                   # icons without names
+dock_window_titles = false            # no window titles on the buttons
+dock_hide_recycle_bin = true          # Windows 11's taskbar has no Recycle Bin
+dock_hide_downloads = true            # nor a Downloads folder
+dock_show_desktop = true              # "Show desktop" strip in the right corner
+dock_tray_chevron_left = true         # the hidden-icons arrow left of the tray icons
+dock_clock_hide_date = false          # time over date at the right
+dock_clock_seconds = false            # no seconds
+dock_hover_previews = true            # window previews over an icon
+dock_start_grow = false               # Start opens as a panel of its own above the bar
+dock_autohide = false                 # always visible
