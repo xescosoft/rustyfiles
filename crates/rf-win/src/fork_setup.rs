@@ -13,7 +13,7 @@ use windows::Win32::Security::{
     TOKEN_PRIVILEGES, TOKEN_QUERY,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
-use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_USERS, RegLoadKeyW, RegOverridePredefKey, RegUnLoadKeyW};
+use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_USERS, KEY_READ, RegCloseKey, RegLoadKeyW, RegOverridePredefKey, RegUnLoadKeyW};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
     TerminateProcess,
@@ -52,9 +52,52 @@ fn undo_user(hive: &str, classes: &str) {
 /// HKEY_CURRENT_USER is HKEY_USERS for this process while it lives: the undoing code then reaches any user's keys unchanged.
 struct EveryUser;
 
+/// A handle of HKEY_USERS that is not the predefined one: `RegOverridePredefKey` refuses that, and `RegOpenKeyEx` gives it back as it
+/// is. So it is opened by the name the kernel knows it by.
+fn users_root() -> Option<HKEY> {
+    #[repr(C)]
+    struct UnicodeString {
+        length: u16,
+        maximum: u16,
+        buffer: *const u16,
+    }
+    #[repr(C)]
+    struct ObjectAttributes {
+        length: u32,
+        root: HANDLE,
+        name: *const UnicodeString,
+        attributes: u32,
+        security: *const std::ffi::c_void,
+        quality: *const std::ffi::c_void,
+    }
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtOpenKey(key: *mut HANDLE, access: u32, attributes: *const ObjectAttributes) -> i32;
+    }
+    const CASE_INSENSITIVE: u32 = 0x40;
+    let path: Vec<u16> = r"\Registry\User".encode_utf16().collect();
+    let bytes = (path.len() * 2) as u16;
+    let name = UnicodeString { length: bytes, maximum: bytes, buffer: path.as_ptr() };
+    let attributes = ObjectAttributes {
+        length: size_of::<ObjectAttributes>() as u32,
+        root: HANDLE::default(),
+        name: &name,
+        attributes: CASE_INSENSITIVE,
+        security: std::ptr::null(),
+        quality: std::ptr::null(),
+    };
+    let mut key = HANDLE::default();
+    let status = unsafe { NtOpenKey(&mut key, KEY_READ.0, &attributes) };
+    (status >= 0).then_some(HKEY(key.0))
+}
+
 impl EveryUser {
     fn new() -> Option<EveryUser> {
-        unsafe { RegOverridePredefKey(HKEY_CURRENT_USER, Some(HKEY_USERS)) }.is_ok().then_some(EveryUser)
+        let users = users_root()?;
+        let r = unsafe { RegOverridePredefKey(HKEY_CURRENT_USER, Some(users)) };
+        // (the override keeps a handle of its own)
+        let _ = unsafe { RegCloseKey(users) };
+        r.is_ok().then_some(EveryUser)
     }
 }
 
@@ -127,16 +170,21 @@ pub fn undo_every_user() -> bool {
         if !file.is_file() {
             continue;
         }
-        // (a name of our own: Windows opens the user's under the SID if they sign in at this moment)
-        let name = format!("{}-undo", rf_brand::ID);
-        let hive = Loaded::new(&name, &file);
-        let classes = Loaded::new(&format!("{name}_Classes"), &home.join(r"AppData\Local\Microsoft\Windows\UsrClass.dat"));
-        all &= hive.is_some() && classes.is_some();
-        if hive.is_some() || classes.is_some() {
-            undo_user(&name, &format!("{name}_Classes"));
-        }
+        all &= undo_signed_out(&home);
     }
     all
+}
+
+/// The same for a user who is not signed in: their registry files, in their folder `home`, are opened for a moment.
+fn undo_signed_out(home: &Path) -> bool {
+    // (a name of our own: Windows opens the user's under the SID if they sign in at this moment)
+    let name = format!("{}-undo", rf_brand::ID);
+    let hive = Loaded::new(&name, &home.join("NTUSER.DAT"));
+    let classes = Loaded::new(&format!("{name}_Classes"), &home.join(r"AppData\Local\Microsoft\Windows\UsrClass.dat"));
+    if hive.is_some() || classes.is_some() {
+        undo_user(&name, &format!("{name}_Classes"));
+    }
+    hive.is_some() && classes.is_some()
 }
 
 /// The other processes started from a program in `dir`.
@@ -252,6 +300,59 @@ mod tests {
         drop((run, logon));
         let _ = CURRENT_USER.remove_tree(&hive);
         let _ = CURRENT_USER.remove_tree(&classes);
+    }
+
+    /// Runs another test of this module in a process of its own: these change what HKEY_CURRENT_USER is for the whole process.
+    fn alone(test: &str) {
+        let me = std::env::current_exe().unwrap();
+        let out = std::process::Command::new(me).args(["--ignored", "--exact", &format!("fork_setup::tests::{test}")]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && text.contains("1 passed"), "{text}");
+    }
+
+    #[test]
+    fn every_users_registry_is_reached() {
+        alone("every_users_registry_is_reached_alone");
+    }
+
+    #[test]
+    #[ignore = "started by the test above, in a process of its own"]
+    fn every_users_registry_is_reached_alone() {
+        let is_users = || CURRENT_USER.keys().unwrap().any(|k| k == "S-1-5-18");
+        assert!(!is_users());
+        let every = EveryUser::new().expect("HKEY_USERS stands in for HKEY_CURRENT_USER");
+        assert!(is_users());
+        drop(every);
+        assert!(!is_users(), "and it is given back");
+    }
+
+    /// A made-up user who is not signed in: two registry files in a folder, with our choices in them.
+    #[test]
+    #[ignore = "needs administrator rights: loads registry files"]
+    fn a_signed_out_users_choices_are_undone() {
+        let key = format!(r"Software\rf-fork-setup-hive-{}", std::process::id());
+        let home = std::env::temp_dir().join(format!("rf-fork-setup-{}", std::process::id()));
+        let classes_dir = home.join(r"AppData\Local\Microsoft\Windows");
+        std::fs::create_dir_all(&classes_dir).unwrap();
+        let files = [home.join("NTUSER.DAT"), classes_dir.join("UsrClass.dat")];
+        crate::default_fm::enable(&format!(r"C:\X\{}", rf_brand::EXE), &format!("{key}_Classes")).unwrap();
+        let run = CURRENT_USER.create(format!(r"{key}\{RUN_KEY}")).unwrap();
+        run.set_string(rf_brand::ID, format!(r"C:\X\{}", rf_brand::EXE)).unwrap();
+        drop(run);
+        for (k, f) in [(key.clone(), &files[0]), (format!("{key}_Classes"), &files[1])] {
+            assert!(std::process::Command::new("reg").args(["save", &format!(r"HKCU\{k}"), &f.display().to_string(), "/y"]).status().unwrap().success());
+            CURRENT_USER.remove_tree(&k).unwrap();
+        }
+        allow_loading();
+        {
+            let _every = EveryUser::new().unwrap();
+            assert!(undo_signed_out(&home));
+        }
+        let (hive, classes) = (Loaded::new("rf-fork-look", &files[0]).unwrap(), Loaded::new("rf-fork-look_Classes", &files[1]).unwrap());
+        assert!(USERS.open(r"rf-fork-look_Classes\Folder\shell\open").is_err(), "no folder verb is left");
+        assert!(USERS.open(format!(r"rf-fork-look\{RUN_KEY}")).unwrap().get_string(rf_brand::ID).is_err());
+        drop((hive, classes));
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]
