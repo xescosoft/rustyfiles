@@ -1,0 +1,59 @@
+# Familiar: a look for people used to Windows 11. Format: docs/themes.md.
+# Install: copy this folder into the themes folder as "Familiar" and pick it in Settings > Appearance > Theme folder.
+#
+# Where the colours come from:
+#   (W) Microsoft's WinUI theme resources (Common_themeresources_any.xaml, microsoft-ui-xaml, MIT). Their #AARRGGBB
+#       is written here as #RRGGBBAA.
+#   (M) measured on File Explorer, Windows 11, dark mode. The light values of the same surfaces are chosen from (W).
+#   (A) our own choice, with the reason beside it.
+#
+# Left out on purpose: accent (the program follows the user's Windows accent, as File Explorer does), window_bg and
+# titlebar_bg (the program's own Mica values, and its solid #202020 / #F3F3F3 where there is no Mica).
+
+# Segoe UI Variable is part of Windows 11 and is only named here, never shipped. Where it is missing (Windows 10) the
+# program keeps the user's font, or Segoe UI with File Explorer's measures on.
+font = "Segoe UI Variable Text"
+
+[dark]
+content_bg = "#191919"       # (M)
+sidebar_bg = "#191919"       # (M)
+tab_active = "#2C2C2C"       # (M) = SolidBackgroundFillColorQuarternary (W)
+address_bar_bg = "#383838"   # (M)
+card_bg = "#2C2C2C"          # (W) flyouts, menus, and the Dock's bar when it follows the app's theme
+tile_bg = "#FFFFFF0D"        # (W) CardBackgroundFillColorDefault
+tile_hover = "#FFFFFF15"     # (W) ControlFillColorSecondary
+border = "#FFFFFF12"         # (W) ControlStrokeColorDefault
+divider = "#FFFFFF15"        # (W) DividerStrokeColorDefault
+text = "#FFFFFF"             # (W) TextFillColorPrimary
+text_secondary = "#FFFFFFC5" # (W) TextFillColorSecondary
+text_tertiary = "#FFFFFF87"  # (W) TextFillColorTertiary
+hover = "#FFFFFF0F"          # (W) SubtleFillColorSecondary
+pressed = "#FFFFFF0A"        # (W) SubtleFillColorTertiary
+selection = "#FFFFFF45"      # (A) Explorer's grey row (#626262) a step darker, so that secondary text on it reads (AA)
+danger = "#FF99A4"           # (W) SystemFillColorCritical
+
+[light]
+content_bg = "#FFFFFF"       # (W) SolidBackgroundFillColorQuarternary
+sidebar_bg = "#FFFFFF"       # (W)
+tab_active = "#F9F9F9"       # (W) SolidBackgroundFillColorTertiary
+address_bar_bg = "#FFFFFF"   # (W)
+card_bg = "#F9F9F9"          # (W) SolidBackgroundFillColorTertiary
+tile_bg = "#FFFFFFB3"        # (W) CardBackgroundFillColorDefault
+tile_hover = "#F9F9F980"     # (W) ControlFillColorSecondary
+border = "#0000000F"         # (W) ControlStrokeColorDefault
+divider = "#0000000F"        # (W) DividerStrokeColorDefault
+text = "#000000E4"           # (W) TextFillColorPrimary
+text_secondary = "#0000009E" # (W) TextFillColorSecondary
+text_tertiary = "#00000091"  # (A) Fluent's #00000072 is 3.3:1 on white, under WCAG AA
+hover = "#00000009"          # (W) SubtleFillColorSecondary
+pressed = "#00000006"        # (W) SubtleFillColorTertiary
+selection = "#0078D433"      # (A) Explorer's light blue row: Windows' default blue at 20 %, not measured
+danger = "#C42B1C"           # (W) SystemFillColorCritical
+
+# Read when the theme is picked in Settings. There is no background_image on purpose: picking the theme clears the user's
+# own while it is on, and gives it back on leaving.
+[appearance]
+backdrop = "mica"
+menu_material = "acrylic"
+accent_active_tab = false
+accent_address_bar = false
