@@ -37,7 +37,7 @@ Si `--ff-only` falla, `main` té alguna cosa que no hi hauria de ser: aturar-se 
 - Conservar `LICENSE` intacte, amb el copyright d'Özer Güzel. El nostre copyright, si cal, s'hi afegeix; no el substitueix.
 - Conservar `THIRD-PARTY-NOTICES.md`, les llicències de `themes/` i `crates/rf-ui/assets/icons/LICENSE-LUCIDE`.
 - Conservar els crèdits del README i els de dins del programa.
-- El nostre programa ha de dir de forma visible «basat en rustyfiles, d'Özer Güzel», amb enllaç, i incloure les llicències a l'instal·lador.
+- XescoFiles ha de dir de forma visible «basat en rustyfiles, d'Özer Güzel», amb enllaç: a l'instal·lador, a «Quant a» i al README. L'instal·lador inclou les llicències.
 - Codi, idees, icones o tipografies de tercers: anotar autor, enllaç i llicència al mateix commit que els incorpora.
 - **Claude ha d'avisar** quan una feina exigeixi atribuir, o quan fer-ho sigui bona idea.
 
@@ -52,7 +52,7 @@ Si `--ff-only` falla, `main` té alguna cosa que no hi hauria de ser: aturar-se 
 ### 3. No confondre ningú
 
 - El README de l'autor avisa contra webs i còpies falses. No ens hem de presentar mai com la versió oficial.
-- Per distribuir una versió modificada: nom i logo propis. La llicència MIT no dona drets sobre la marca.
+- La nostra versió es diu **XescoFiles**, amb logo propi. No fa servir el nom ni el logo de rustyfiles com a seus: la llicència MIT no dona drets sobre la marca.
 - No redistribuir els instal·ladors originals: enllaçar les Releases de l'autor.
 - No usar la signatura de codi de l'autor (SignPath).
 - Les incidències de la nostra versió són nostres: cap enllaç de suport ha de portar els usuaris a l'autor.
@@ -104,7 +104,7 @@ L'instal·lador normal:
 
 - Pregunta per a qui s'instal·la, carpeta i icona a l'escriptori. Si ja hi és, actualitza a la mateixa carpeta.
 - Mostra la llicència MIT i els crèdits de l'autor original.
-- No porta el logo de Xescosoft.
+- Editor: Xescosoft, perquè la versió modificada la fem nosaltres. No porta el logo de Xescosoft.
 - No toca el gestor de fitxers per defecte: és un ajust de cada usuari i es tria dins del programa.
 - Les dues modalitats s'han de detectar entre elles, per no quedar instal·lades alhora sense voler.
 
@@ -115,7 +115,8 @@ Els instal·ladors van a [`installers/`](installers/README.md).
 ### Abans del primer exe
 
 - [ ] Eines: Rust 1.100 o posterior, Visual Studio Build Tools (C++) i `vpk` (Velopack).
-- [ ] Decidir nom i logo.
+- [x] Nom: XescoFiles.
+- [ ] Logo propi.
 - [ ] Script d'Inno Setup 6 per a la modalitat normal.
 - [ ] Desinstal·lar net: en el codi actual, desfer els canvis de Windows depèn de Velopack i només afecta l'usuari que desinstal·la.
 - [ ] Actualitzador: `REPO`, `NIGHTLY_REPO` i l'API de Releases a `crates/rf-app/src/installer.rs`. Si no, la nostra versió es pot substituir per l'oficial.
