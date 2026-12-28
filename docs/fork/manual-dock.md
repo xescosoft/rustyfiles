@@ -1,0 +1,292 @@
+# Xesco Files: manual del Dock
+
+El Dock de Xesco Files és una barra que substitueix la barra de tasques de Windows.
+En aquest manual, de Xesco Files en diem «el programa».
+
+Basat en [rustyfiles](https://github.com/gelenmedya/rustyfiles), d'Özer Güzel.
+
+Als noms de menús i opcions, els tres punts (…) són el nom del programa.
+
+## 1. Què és i què canvia a la pantalla
+
+El Dock ve **apagat**. Quan l'engegueu, veureu aquests canvis:
+
+- La barra de tasques de Windows s'amaga.
+- A baix apareixen tres «illes» flotants, és a dir, tres barretes separades:
+  - **Esquerra:** el botó d'Inici, la cerca i, si el configureu, el temps.
+  - **Centre:** les aplicacions, la Paperera de reciclatge i les Baixades.
+  - **Dreta:** les icones de la safata, la xarxa, el volum, l'hora i les notificacions.
+- L'escriptori el dibuixa el programa, amb el vostre fons i les vostres icones.
+- La tecla Windows obre l'Inici del programa, i Alt+Tab, el seu selector de finestres.
+
+Els vostres fitxers no es mouen. No es canvia cap opció de la barra de tasques de Windows: en apagar el Dock, torna tal com era.
+
+Si teniu més d'una pantalla, hi ha un Dock a cadascuna. El temps, la safata, la xarxa i el volum només surten a la principal.
+
+> Captura pendent: l'escriptori sencer amb el Dock, amb les tres illes assenyalades.
+
+## 2. Engegar-lo i apagar-lo
+
+### Engegar
+
+1. Obriu el programa.
+2. Aneu a la configuració, a **Dock i escriptori → Dock**.
+3. Activeu **Usa el Dock de …**.
+
+### Apagar
+
+La manera més ràpida:
+
+1. Feu clic dret en un espai buit del Dock.
+2. Trieu **Configuració del dock**.
+3. Desactiveu **Usa el Dock de …**.
+
+També podeu fer clic dret al botó d'Inici del Dock i triar **Configuració de …**.
+
+Tancar la finestra del programa **no** apaga el Dock: és la vostra barra de tasques.
+
+> Captura pendent: la pàgina «Dock» de la configuració, amb l'interruptor principal.
+
+### Recuperar la barra de tasques si alguna cosa falla
+
+Proveu-ho en aquest ordre:
+
+1. **Apagueu el Dock** com s'explica més amunt.
+2. **Si el Dock s'ha tancat sol**, espereu uns segons. Un petit programa vigilant torna a mostrar la barra de tasques.
+3. **Si el Dock s'ha quedat encallat:**
+   1. Premeu **Ctrl+Maj+Esc** per obrir l'Administrador de tasques.
+   2. Finalitzeu els processos amb el nom del programa. **No** finalitzeu el que acaba en `-shellguard`: és el vigilant.
+   3. La barra de tasques torna en un o dos segons.
+   4. Obriu el programa i apagueu el Dock. Si no ho feu, el Dock tornarà.
+4. **Si res no funciona**, deseu la feina, reinicieu l'ordinador i aviseu el vostre suport informàtic.
+
+#### Cas especial: el Dock en lloc de l'Explorador
+
+Hi ha un mode experimental, **Com a intèrpret de shell de Windows**, en què Windows ja no engega la seva barra ni el seu escriptori. No ve activat. Si el teniu i alguna cosa falla:
+
+- Premeu **Ctrl+Alt+Maj+E**.
+- O bé manteniu premuda **Maj** mentre inicieu la sessió. Així Windows arrenca normal només aquella vegada.
+
+## 3. Un passeig per les parts
+
+### Botó d'Inici
+
+El logotip de l'illa esquerra obre el menú Inici. Hi trobareu (a dalt o a baix, segons com s'obri):
+
+- Un camp de cerca. Només cal començar a escriure.
+- **Fixat:** les aplicacions que hi heu fixat.
+- **Recomanat:** els documents que heu obert fa poc.
+- **Tot:** la llista de totes les aplicacions.
+- El vostre usuari, l'engranatge (configuració **de Windows**) i el botó d'energia.
+
+Amb el **clic dret** al botó d'Inici surt una llista d'eines de Windows, com ara Aplicacions instal·lades, Executa, Terminal o Administrador de tasques.
+
+> Captura pendent: el menú Inici obert.
+
+### Cerca
+
+Feu clic al quadre **Cerca** i escriviu. Troba aplicacions i fitxers. Premeu **Retorn** per obrir el resultat marcat.
+
+### Aplicacions
+
+A l'illa del centre hi ha les aplicacions fixades i les obertes. Al principi, les fixades són les mateixes que teníeu a la barra de Windows.
+
+- **Un clic** obre l'aplicació o la porta al davant.
+- **Un altre clic** la minimitza.
+- **Un clic amb la roda** del ratolí n'obre una altra finestra.
+- **El ratolí a sobre** mostra les finestres en petit.
+- **La roda** sobre la icona apuja o abaixa el volum d'aquella aplicació.
+
+Les icones creixen quan hi passeu el ratolí. Es pot desactivar (apartat 6).
+
+Al final hi ha la **Paperera de reciclatge** i les **Baixades**.
+
+> Captura pendent: l'illa del centre amb la vista en petit d'una finestra.
+
+### Safata
+
+Són les icones petites dels programes que treballen en segon pla. Les que no hi caben són darrere la fletxa **^**.
+
+- El clic i el clic dret fan el mateix que a Windows: els decideix cada programa.
+- Podeu arrossegar una icona cap a la fletxa per amagar-la, o treure-la'n per tornar-la a veure.
+
+### Rellotge i calendari
+
+Mostra l'hora i la data. Si hi feu clic, s'obre el calendari.
+
+### Configuració ràpida (centre de control)
+
+Feu clic al símbol de **xarxa** o de **volum**. S'obre un tauler amb:
+
+- **Wi-Fi**, **Bluetooth**, cable de xarxa i bateria (segons l'ordinador).
+- El que s'està reproduint (música o vídeo).
+- El **volum**, la sortida de so i el micròfon.
+- La **brillantor**, si la pantalla ho permet.
+- Uns botons ràpids, com **Mantén despert** o **Mode d'energia**.
+
+> Captura pendent: el centre de control obert.
+
+### Notificacions
+
+La **campana** obre la llista d'avisos, agrupats per aplicació. Un número a la campana indica quants n'hi ha. Si el tauler demana permís, el botó us porta a la pàgina de privadesa de Windows.
+
+### Escriptori
+
+Té les vostres icones i el vostre fons de pantalla. Per veure'l:
+
+- Feu **doble clic** en un espai buit del Dock, o
+- premeu **Windows+D**.
+
+Les opcions són a **Dock i escriptori → Escriptori**. Si les icones us surten desordenades, allà hi ha **Copia la disposició de l'escriptori de Windows**.
+
+## 4. Tasques de cada dia
+
+### Fixar una aplicació al Dock
+
+1. Obriu l'aplicació.
+2. Feu clic dret a la seva icona.
+3. Trieu **Fixa al Dock**.
+
+Des de l'Inici també es pot: clic dret a l'aplicació i **Fixa al Dock**. Per posar-la al menú Inici, trieu **Fixa a Inici**.
+
+### Treure-la
+
+Clic dret a la icona i **Treu del Dock**. A l'Inici, **Desfixa d'Inici**.
+
+### Canviar l'ordre
+
+Arrossegueu la icona cap a un costat i deixeu-la anar. Si no es mou, desactiveu **Bloqueja les icones** (clic dret en un espai buit del Dock).
+
+### Canviar de finestra
+
+- Amb el ratolí: poseu-vos sobre la icona i feu clic a la finestra petita que voleu.
+- Amb el teclat: mantingueu **Alt** i premeu **Tab** fins a la finestra. Deixeu anar Alt.
+
+### Tancar
+
+- Una finestra: poseu el ratolí sobre la icona i feu clic a la **x** de la finestra petita.
+- Totes: clic dret a la icona i **Tanca totes les finestres**.
+- Si una aplicació no respon: clic dret i **Finalitza la tasca**. Perdreu el que no hàgiu desat.
+
+### Volum
+
+1. Feu clic al símbol de volum.
+2. Moveu el control lliscant. L'altaveu del costat silencia el so.
+3. Per canviar d'altaveus o auriculars, feu clic a la fletxeta.
+
+Truc: gireu la roda del ratolí sobre el símbol de volum.
+
+### Wi-Fi
+
+1. Feu clic al símbol de xarxa.
+2. Feu clic a la targeta **Wi-Fi** (el botó rodó l'engega i l'apaga).
+3. Trieu la xarxa. Si és nova i demana contrasenya, s'obre la pàgina de Windows.
+
+### Calendari
+
+Feu clic al rellotge. Podeu passar al mes anterior o següent, i tornar amb **Ves a avui**.
+
+### Esborrar notificacions
+
+Feu clic a la campana. Feu servir la **x** d'un avís o **Esborra-ho tot**.
+
+### Reiniciar o apagar
+
+1. Obriu l'Inici.
+2. Feu clic al botó d'energia.
+3. Trieu **Bloqueja**, **Suspèn**, **Tanca la sessió**, **Reinicia** o **Apaga**.
+4. Per reiniciar o apagar, confirmeu a **Esteu segur?**.
+
+## 5. Dreceres de teclat
+
+| Drecera | Què fa |
+|---|---|
+| Tecla Windows | Obre o tanca l'Inici |
+| Windows+1 … Windows+9, Windows+0 | Obre l'aplicació 1a … 10a del Dock |
+| Windows+A | Centre de control |
+| Windows+N | Notificacions |
+| Windows+D | Mostra l'escriptori |
+| Alt+Tab | Passa a la finestra següent |
+| Alt+Maj+Tab | Passa a la finestra anterior |
+| Alt + la tecla de sobre de Tab | Passa entre finestres de la mateixa aplicació |
+| Al selector: fletxes, Retorn, Esc | Moure's, triar, sortir |
+| Al selector, amb Alt: W o Supr | Tanca la finestra marcada |
+| A l'Inici: fletxes i Retorn | Triar i obrir |
+| A l'Inici: Ctrl+Retorn | Mostra l'element a la seva carpeta |
+| A l'Inici: Esc | Enrere o tancar |
+| Ctrl+Maj+Esc | Administrador de tasques |
+
+Si teniu al davant un programa obert com a administrador, algunes dreceres poden fer el que fan normalment a Windows.
+
+**Windows+S** i **Windows+Q** obren la cerca del Dock només si activeu **Win+S i Win+Q obren la cerca del Dock**.
+
+## 6. Fer que s'assembli a Windows 11
+
+A la configuració, dins de **Dock i escriptori**:
+
+| Pàgina | Opció | Trieu |
+|---|---|---|
+| Aspecte del Dock | Estil del Dock | **Sempre una sola barra** |
+| Inici i cerca | Disposició de la barra de tasques | **Inici i cerca al mig (com a Windows 11)** |
+| Aspecte del Dock | Ampliació de les icones | **Desactivat** |
+| Aspecte del Dock | El Dock fa servir el tipus de lletra de Windows | Activat |
+| Aspecte del Dock | Color d'accent a la marca de l'aplicació activa | Activat |
+
+Si us agrada tenir l'Inici a l'esquerra, com a Windows 10, trieu **Tot a l'esquerra (com a Windows 10)**.
+
+> Captura pendent: el Dock amb aquests ajustos.
+
+## 7. Opcions que val la pena conèixer
+
+| Opció | Per a què serveix |
+|---|---|
+| Mida del Dock | Fa tot el Dock més gran o més petit. |
+| Posició del Dock | A baix, a dalt o en un costat. |
+| Amaga automàticament el Dock | S'amaga i surt quan acosteu el ratolí a la vora. |
+| Mostra el Dock a tots els monitors | Desactiveu-ho si només el voleu a la pantalla principal. |
+| Noms sota les icones | Escriu el nom sota cada aplicació. |
+| Ciutat del temps | Mostra el temps a l'illa esquerra. |
+| Franja de Mostra l'escriptori | Afegeix el botó del racó, com a Windows. |
+| Mostra els segons al rellotge | Afegeix els segons. |
+| Mostra el nivell de la bateria | Per a portàtils. |
+| Mostra les finestres de tots els escriptoris | Inclou els altres escriptoris virtuals. |
+| Fes servir el centre de control de … | Si la desactiveu, s'obre la configuració ràpida de Windows. |
+| Fes servir el calendari de … | Si la desactiveu, s'obre el calendari de Windows. |
+| Alt+Tab obre el selector de … | Si la desactiveu, torna l'Alt+Tab de Windows. |
+
+## 8. Problemes habituals
+
+**Veig dues barres.**
+Activeu **Amaga la barra de tasques de Windows mentre s'executa el Dock**.
+
+**No s'amaga la barra de tasques i hi ha un missatge sobre «shellguard».**
+El programa vigilant no s'ha pogut engegar. Sense ell, la barra no s'amaga, per seguretat. Aviseu el suport informàtic.
+
+**La tecla Windows obre l'Inici de Windows.**
+Activeu **La tecla Windows obre l'Inici de …** i **Fes servir el menú Inici de …**.
+
+**Falta la icona d'un programa a la safata.**
+Mireu darrere la fletxa **^**. Comproveu que **Les icones de la safata dels programes al Dock** està activat. Potser cal tancar i tornar a obrir aquell programa.
+
+**He amagat la xarxa o el volum i no sé com recuperar-los.**
+Clic dret en un espai buit de l'illa dreta i marqueu el símbol.
+
+**No puc arrossegar les icones.**
+Desactiveu **Bloqueja les icones**.
+
+**El Dock ha desaparegut.**
+Si teniu un programa o un joc a pantalla completa, és normal. Si no, mireu si teniu activat **Amaga automàticament el Dock**. Si tampoc, obriu el programa.
+
+**He triat «Surt» al programa i el Dock se n'ha anat.**
+És normal: **Surt** ho tanca tot. El Dock torna quan obriu el programa.
+
+**La pantalla externa es posa negra en obrir el centre de control.**
+Desactiveu **Brillantor dels monitors externs**.
+
+## 9. Diferències a Windows 10
+
+- Les finestres minimitzades tornen sense animació.
+- Si desactiveu el centre de control, el calendari o les notificacions del programa, s'obre el **Centre d'activitats** de Windows 10, i no els taulers de Windows 11.
+- El mode **intèrpret de shell** (apartat 2) no és recomanable: sense l'Explorador, la configuració de Windows, les aplicacions de la Botiga i algunes finestres d'obrir i desar poden no funcionar.
+
+El Dock està menys provat a Windows 10 que a Windows 11.
