@@ -37,7 +37,7 @@ Si `--ff-only` falla, `main` té alguna cosa que no hi hauria de ser: aturar-se 
 - Conservar `LICENSE` intacte, amb el copyright d'Özer Güzel. El nostre copyright, si cal, s'hi afegeix; no el substitueix.
 - Conservar `THIRD-PARTY-NOTICES.md`, les llicències de `themes/` i `crates/rf-ui/assets/icons/LICENSE-LUCIDE`.
 - Conservar els crèdits del README i els de dins del programa.
-- XescoFiles ha de dir de forma visible «basat en rustyfiles, d'Özer Güzel», amb enllaç: a l'instal·lador, a «Quant a» i al README. L'instal·lador inclou les llicències.
+- Xesco Files ha de dir de forma visible «basat en rustyfiles, d'Özer Güzel», amb enllaç: a l'instal·lador, a «Quant a» i al README. L'instal·lador inclou les llicències.
 - Codi, idees, icones o tipografies de tercers: anotar autor, enllaç i llicència al mateix commit que els incorpora.
 - **Claude ha d'avisar** quan una feina exigeixi atribuir, o quan fer-ho sigui bona idea.
 
@@ -52,7 +52,7 @@ Si `--ff-only` falla, `main` té alguna cosa que no hi hauria de ser: aturar-se 
 ### 3. No confondre ningú
 
 - El README de l'autor avisa contra webs i còpies falses. No ens hem de presentar mai com la versió oficial.
-- La nostra versió es diu **XescoFiles**, amb logo propi. No fa servir el nom ni el logo de rustyfiles com a seus: la llicència MIT no dona drets sobre la marca.
+- La nostra versió es diu **Xesco Files**, amb logo propi. No fa servir el nom ni el logo de rustyfiles com a seus: la llicència MIT no dona drets sobre la marca.
 - No redistribuir els instal·ladors originals: enllaçar les Releases de l'autor.
 - No usar la signatura de codi de l'autor (SignPath).
 - Les incidències de la nostra versió són nostres: cap enllaç de suport ha de portar els usuaris a l'autor.
@@ -114,7 +114,7 @@ Els instal·ladors van a [`installers/`](installers/README.md).
 
 ### Marques
 
-El programa pot sortir amb més d'una marca. XescoFiles n'és una.
+El programa pot sortir amb més d'una marca. Xesco Files n'és una.
 
 - Un sol codi a `master`; la marca es tria en compilar. Cap branca per marca.
 - **Cada versió es publica amb totes les marques alhora**, amb el mateix número de versió.
@@ -125,7 +125,7 @@ El programa pot sortir amb més d'una marca. XescoFiles n'és una.
 ### Abans del primer exe
 
 - [ ] Eines: Rust 1.100 o posterior, Visual Studio Build Tools (C++) i `vpk` (Velopack).
-- [x] Nom: XescoFiles.
+- [x] Nom visible: Xesco Files, separat. Junt (`XescoFiles`) només en noms tècnics: exe, carpetes i registre.
 - [ ] Icones pròpies de cada marca.
 - [ ] Script d'Inno Setup 6 per a la modalitat normal.
 - [ ] Desinstal·lar net: en el codi actual, desfer els canvis de Windows depèn de Velopack i només afecta l'usuari que desinstal·la.
