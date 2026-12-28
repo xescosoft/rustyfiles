@@ -79,6 +79,10 @@ Si `--ff-only` falla, `main` té alguna cosa que no hi hauria de ser: aturar-se 
 Per reduir conflictes amb l'autor: codi nostre en fitxers o crates propis, no reformatar (`cargo fmt` prohibit) i mirar
 primer si n'hi ha prou amb un add-on (`docs/addons.md`).
 
+## Documentació nostra
+
+Va a [`docs/fork/`](docs/fork/README.md). La resta de `docs/` és de l'autor i no es toca.
+
 ## El nostre exe
 
 Objectiu: un sol instal·lador x64 per a Windows 11 i Windows 10. L'autor diu que Windows 10 funciona però està menys

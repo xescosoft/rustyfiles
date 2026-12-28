@@ -1,0 +1,12 @@
+# Documentació nostra
+
+Tota la documentació d'aquest fork va aquí. La resta de `docs/` és de l'autor original, Özer Güzel: no s'hi afegeix res nostre.
+
+- Normes del fork: [FORK.md](../../FORK.md)
+- Instal·ladors: [installers/README.md](../../installers/README.md)
+
+El repositori és públic: no posar-hi contrasenyes, claus, dades personals ni informació interna.
+
+## Índex
+
+Encara no hi ha cap document. Cada document nou s'afegeix a aquesta llista.
