@@ -88,12 +88,20 @@ Va a [`docs/fork/`](docs/fork/README.md). La resta de `docs/` és de l'autor i n
 Objectiu: un sol instal·lador x64 per a Windows 11 i Windows 10. L'autor diu que Windows 10 funciona però està menys
 provat i perd alguns efectes, com Mica. Cal provar cada versió nostra als dos sistemes.
 
+Ha de ser un instal·lador amb assistent, no silenciós com l'original:
+
+- Preguntar si s'instal·la només per a l'usuari actual o per a tots els usuaris (aquest cas demana administrador).
+- Preguntar carpeta, accessos directes i si es vol com a gestor de fitxers per defecte (desmarcat).
+- Mostrar la llicència i els crèdits de l'autor original.
+- Desinstal·lar-ho tot net.
+
 Els instal·ladors van a [`installers/`](installers/README.md).
 
 ### Abans del primer exe
 
 - [ ] Eines: Rust 1.100 o posterior, Visual Studio Build Tools (C++) i `vpk` (Velopack).
 - [ ] Decidir nom i logo.
+- [ ] Triar l'eina de l'instal·lador. Velopack, tal com el fa servir l'autor, instal·la per usuari i sense preguntar; per a tots els usuaris cal repensar també l'actualitzador.
 - [ ] Actualitzador: `REPO`, `NIGHTLY_REPO` i l'API de Releases a `crates/rf-app/src/installer.rs`. Si no, la nostra versió es pot substituir per l'oficial.
 - [ ] Identitat pròpia: `packId` de Velopack, carpeta d'instal·lació, carpeta de configuració i claus de registre, perquè convisqui amb l'original.
 - [ ] Metadades de l'exe (`CompanyName`, `ProductName`): `build.rs` dels crates i opcions de `vpk`.
