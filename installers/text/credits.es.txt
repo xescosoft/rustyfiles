@@ -5,7 +5,7 @@ https://github.com/gelenmedya/rustyfiles
 
 {NAME} es una versión modificada y no oficial, hecha por {PUBLISHER}. El autor original no la hace ni le da soporte.
 
-rustyfiles se distribuye con licencia MIT, © Özer Güzel. El programa incluye también trabajo de otros autores, con sus licencias: están en la carpeta del programa, en los archivos LICENSE y THIRD-PARTY-NOTICES.md, y en «Acerca de».
+rustyfiles se distribuye con licencia MIT, © Özer Güzel. El programa incluye también trabajo de otros autores, con sus licencias: están en la carpeta del programa, en los archivos LICENSE y THIRD-PARTY, y en «Acerca de».
 
 Instalador hecho con Inno Setup, de Jordan Russell y Martijn Laan.
 https://jrsoftware.org

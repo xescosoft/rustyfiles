@@ -28,6 +28,8 @@ try {
         foreach ($f in $files.Keys) { Copy-Item "$root\target\release\$f" "$out\$($files[$f])" }
         # the licences go with every copy
         Copy-Item "$root\LICENSE", "$root\THIRD-PARTY-NOTICES.md" $out
+        & "$root\installers\licences.ps1" -Out "$out\THIRD-PARTY-LICENCES.txt" 6>$null
+        Copy-Item "$(& rustc --print sysroot)\share\doc\rust\COPYRIGHT-library.html" "$out\RUST-LIBRARY-LICENCES.html"
         Get-ChildItem $out | ForEach-Object { '{0,14:N0}  {1}' -f $_.Length, $_.Name }
         "$id -> $out"
     }

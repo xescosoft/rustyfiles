@@ -183,6 +183,7 @@ foreach ($line in ($tree | Where-Object { $_ } | ForEach-Object { $_ -replace ' 
         Source   = $sourceOfCode
         Files    = $files
         HasText  = $hasText
+        FromGit  = [bool]$repoRoot
     }
 }
 
@@ -223,13 +224,15 @@ Add-Line 'Rust standard library (compiled into every program)'
 Add-Line '  Licence: MIT OR Apache-2.0'
 Add-Line '  Copyright: The Rust Project Developers (see https://thanks.rust-lang.org)'
 Add-Line '  Link: https://github.com/rust-lang/rust'
-Add-Line '  Its own third-party notices are in COPYRIGHT-library.html, part of every Rust toolchain.'
+Add-Line '  Its own third-party notices are in RUST-LIBRARY-LICENCES.html, beside this file.'
 Add-Line
 foreach ($pkg in $packages) {
     Add-Line $pkg.Id
     Add-Line "  Licence: $($pkg.Licence)"
     if ($pkg.Authors.Count) { Add-Line "  Authors: $($pkg.Authors -join ', ')" }
     Add-Line "  Link: $($pkg.Link)"
+    # a git dependency is not the published crate but a modified copy (GPUI's is rf-gpui): its licence asks to say so
+    if ($pkg.FromGit) { Add-Line "  Used here: a modified copy, $($pkg.Source)" }
 }
 
 Add-Line

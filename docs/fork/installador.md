@@ -32,6 +32,11 @@ queda apuntant a un programa esborrat, Windows no obre cap carpeta.
 - Si alguna cosa no s'ha pogut desfer, ho diu i pregunta si es continua.
 - La configuració de cada usuari es queda, com a l'original. Els complements només s'esborren per a l'usuari que desinstal·la.
 
+## Llicències
+
+`brands\build.ps1` hi posa `LICENSE`, `THIRD-PARTY-NOTICES.md` (tipografies i icones), `THIRD-PARTY-LICENCES.txt` (tot el codi de
+tercers, fet per `installers\licences.ps1`) i `RUST-LIBRARY-LICENCES.html`. Qui rep el programa els ha de rebre.
+
 ## Regles
 
 - **No canviar mai `AppId`** (`Xescosoft.<id>`) un cop publicat: és com una actualització troba la instal·lació.
