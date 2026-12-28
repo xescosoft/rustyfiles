@@ -93,18 +93,18 @@ pub fn register_app(exe: &str, classes_root: &str) -> anyhow::Result<()> {
     base.create(format!(r"{PROGID}\shell\open\command"))?.set_string("", format!("\"{exe}\" \"%1\""))?;
     // the name and icon "Open with" / Default apps show for this handler
     let app = base.create(format!(r"{PROGID}\Application"))?;
-    app.set_string("ApplicationName", "rustyfiles")?;
+    app.set_string("ApplicationName", rf_brand::NAME)?;
     // (an update registers again: the icon chosen in Settings stays, as long as its file is there)
     let chosen = app.get_string("ApplicationIcon").ok().filter(|v| is_chosen_icon(v));
     app.set_string("ApplicationIcon", chosen.unwrap_or_else(|| app_icon_value(exe)))?;
-    app.set_string("ApplicationCompany", "rustyfiles")?;
+    app.set_string("ApplicationCompany", if rf_brand::BRANDED { rf_brand::PUBLISHER } else { "rustyfiles" })?;
     for e in ARCHIVE_EXTS {
         base.create(format!(r"{e}\OpenWithProgids"))?.set_string(PROGID, "")?;
     }
     let root = software_root(classes_root);
-    let caps_path = format!(r"{root}\rustyfiles\Capabilities");
+    let caps_path = format!(r"{root}\{}\Capabilities", rf_brand::ID);
     let caps = CURRENT_USER.create(&caps_path)?;
-    caps.set_string("ApplicationName", "rustyfiles")?;
+    caps.set_string("ApplicationName", rf_brand::NAME)?;
     caps.set_string("ApplicationDescription", crate::tr::tr("Hızlı dosya yöneticisi"))?;
     let fa = caps.create("FileAssociations")?;
     for e in ARCHIVE_EXTS {
@@ -169,7 +169,7 @@ fn app_registered(exe: &str, classes_root: &str) -> bool {
         && CURRENT_USER.open(format!(r"{classes_root}\{PROGID}")).and_then(|k| k.get_string("")).is_ok_and(|d| d == type_name())
         // written before a type was added to `ARCHIVE_EXTS`: written again
         && CURRENT_USER
-            .open(format!(r"{}\rustyfiles\Capabilities\FileAssociations", software_root(classes_root)))
+            .open(format!(r"{}\{}\Capabilities\FileAssociations", software_root(classes_root), rf_brand::ID))
             .is_ok_and(|k| ARCHIVE_EXTS.iter().all(|e| k.get_string(e).is_ok_and(|p| p == PROGID)))
 }
 
@@ -221,7 +221,7 @@ fn other_handler_of(classes_root: &str, class: &str) -> Option<OtherHandler> {
         .filter(|v| !v.trim().is_empty())
         .unwrap_or_else(|| "open".into());
     let command = verb_command(classes_root, &format!(r"{class}\shell\{verb}"))?;
-    if command.to_lowercase().contains("rustyfiles") {
+    if rf_brand::is_ours(&command) {
         return None;
     }
     let program = program_of(&command);
@@ -276,7 +276,7 @@ pub fn registered_exe(classes_root: &str) -> Option<std::path::PathBuf> {
         Some(rest) => rest.split('"').next()?,
         None => v.split(' ').next()?,
     };
-    exe.to_lowercase().contains("rustyfiles").then(|| exe.into())
+    rf_brand::is_ours(exe).then(|| exe.into())
 }
 
 /// While we are the default, a registered exe that no longer exists (moved, rebuilt elsewhere,
@@ -293,7 +293,7 @@ pub fn heal(current: &str, classes_root: &str) -> bool {
     match registered_exe(classes_root) {
         Some(old) if !old.exists() => enable(current, classes_root).is_ok(),
         Some(_) => false,
-        None if verb_command(classes_root, r"Folder\shell\explore").is_some_and(|c| c.to_lowercase().contains("rustyfiles")) => {
+        None if verb_command(classes_root, r"Folder\shell\explore").is_some_and(|c| rf_brand::is_ours(&c)) => {
             enable(current, classes_root).is_ok()
         }
         None => false,

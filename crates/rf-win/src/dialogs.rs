@@ -75,7 +75,7 @@ pub fn pick(owner: HWND, title: &str, kind: Pick<'_>) -> Option<PathBuf> {
 }
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const RUN_VALUE: &str = "rustyfiles";
+const RUN_VALUE: &str = rf_brand::ID;
 
 /// Whether the app starts with Windows (HKCU Run entry, no admin rights needed).
 pub fn starts_with_windows() -> bool {
@@ -107,7 +107,7 @@ pub fn set_start_with_windows(exe: &Path, on: bool) -> windows::core::Result<()>
 
 /// The sign-in task's name: one per user (the root folder of the Task Scheduler is shared by every account of the PC).
 fn sign_in_task_name() -> String {
-    format!("rustyfiles start ({})", std::env::var("USERNAME").unwrap_or_default())
+    format!("{} start ({})", rf_brand::ID, std::env::var("USERNAME").unwrap_or_default())
 }
 
 fn xml_escape(s: &str) -> String {
@@ -117,11 +117,12 @@ fn xml_escape(s: &str) -> String {
 /// The task's definition: the user's own sign-in, the user's own rights (no administrator), normal priority (a task's default is
 /// below normal), no time limit, also on battery.
 fn sign_in_task_xml(exe: &Path, user: &str) -> String {
+    let name = rf_brand::NAME;
     let (exe, user) = (xml_escape(&exe.to_string_lossy()), xml_escape(user));
     format!(
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Starts rustyfiles when you sign in, without the delay of Windows' start-up list, so the Dock is there first. Made and removed by Settings in rustyfiles (Start with Windows).</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Starts {name} when you sign in, without the delay of Windows' start-up list, so the Dock is there first. Made and removed by Settings in {name} (Start with Windows).</Description></RegistrationInfo>
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings>

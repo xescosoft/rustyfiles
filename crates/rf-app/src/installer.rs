@@ -12,18 +12,21 @@ use velopack::sources::{GithubSource, UpdateSource};
 use velopack::{VelopackAsset, VelopackAssetFeed};
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, VelopackApp};
 
-pub const REPO: &str = "https://github.com/gelenmedya/rustyfiles";
+pub const REPO: &str = match rf_brand::UPDATE_REPO {
+    Some(own) => own,
+    None => "https://github.com/gelenmedya/rustyfiles",
+};
 /// Where the nightly builds are published. A repository of their own: an installed copy reads only the ten newest releases of
 /// [`REPO`], so a build a day there would push the stable release out of that list (and be announced everywhere a release is).
 const NIGHTLY_REPO: &str = "https://github.com/gelenmedya/rustyfiles-nightly";
 /// AppUserModelID of the installed app (Velopack names shortcuts "velopack.<pack id>").
-pub const APP_ID: &str = "velopack.rustyfiles";
+pub const APP_ID: &str = rf_brand::APP_ID;
 
 /// The id this copy's windows have on the taskbar: the portable copy's own, so that its windows neither group under the installed
 /// copy's pinned button nor start the installed copy from it (discussion 1208). Notifications keep [`APP_ID`], which is the one
 /// a shortcut is registered for.
 pub fn window_app_id() -> &'static str {
-    if rf_win::portable::data_dir().is_some() { "velopack.rustyfiles.portable" } else { APP_ID }
+    if rf_win::portable::data_dir().is_some() { rf_brand::APP_ID_PORTABLE } else { APP_ID }
 }
 
 /// Whether a process started with this first argument may apply a waiting update as it starts. Velopack does that before any code
@@ -75,7 +78,7 @@ pub fn startup() {
     let pending = asks.then(manager).flatten().and_then(|um| um.get_update_pending_restart()).map(|asset| asset.Version);
     let refused = pending.as_deref().is_some_and(|v| !takes(v));
     VelopackApp::build()
-        .set_auto_apply_on_startup(!refused && applies_update_at_start(first.as_deref(), rf_win::package::is_packaged(), pending.as_deref(), dismissed.as_deref()))
+        .set_auto_apply_on_startup(rf_brand::UPDATE_REPO.is_some() && !refused && applies_update_at_start(first.as_deref(), rf_win::package::is_packaged(), pending.as_deref(), dismissed.as_deref()))
         // (an install registers nothing new by itself: what a new install may take over is asked in its first window, `ask_first_start`)
         .on_after_install_fast_callback(|_| after_install_or_update())
         .on_after_update_fast_callback(|_| {
@@ -97,8 +100,8 @@ fn after_install_or_update() {
     if rf_win::dialogs::starts_with_windows() {
         let _ = rf_win::dialogs::set_start_with_windows(&me, true);
     }
-    if rf_win::dialogs::starts_with_windows_as("DirectLook") {
-        let _ = rf_win::dialogs::set_start_with_windows_as("DirectLook", &me.with_file_name("directlook.exe"), &["--background"], true);
+    if rf_win::dialogs::starts_with_windows_as(rf_brand::LOOK_RUN) {
+        let _ = rf_win::dialogs::set_start_with_windows_as(rf_brand::LOOK_RUN, &me.with_file_name("directlook.exe"), &["--background"], true);
     }
     let _ = crate::dialog_registration(crate::DialogReg::Follow);
     // the icon the user chose for rustyfiles' shortcuts (the update wrote them with the default)
@@ -138,7 +141,7 @@ fn before_uninstall() {
         log::info!("uninstall: the Windows shell was given back to Explorer");
     }
     let none = Path::new("");
-    let _ = rf_win::dialogs::set_start_with_windows_as("DirectLook", none, &[], false);
+    let _ = rf_win::dialogs::set_start_with_windows_as(rf_brand::LOOK_RUN, none, &[], false);
     let _ = rf_win::dialogs::set_start_with_windows(none, false);
     // Explorer's auto-hide, if the Dock turned it on, back to the user's own value
     if let Some(dir) = crate::settings::path().and_then(|p| p.parent().map(Path::to_path_buf)) {
@@ -423,11 +426,14 @@ pub fn is_beta(version: &str) -> bool {
 }
 
 fn manager() -> Option<UpdateManager> {
+    // This fork never takes the original's releases: they would replace our version with it. Updates come only from a repository of
+    // our own, when the brand names one (`updates` in its brand.txt).
+    rf_brand::UPDATE_REPO?;
     // a beta or nightly copy follows at least its own channel (`UpdateChannel::effective`); pre-releases are asked for
     // whenever the channel is not Stable, and the feed is then narrowed to the channel's own releases
     let channel = update_channel().effective(env!("CARGO_PKG_VERSION"));
     let prereleases = channel != crate::settings::UpdateChannel::Stable;
-    let nightly = (channel == crate::settings::UpdateChannel::Nightly).then(|| GithubSource::new(NIGHTLY_REPO, None, true));
+    let nightly = (!rf_brand::BRANDED && channel == crate::settings::UpdateChannel::Nightly).then(|| GithubSource::new(NIGHTLY_REPO, None, true));
     UpdateManager::new(ChannelSource { inner: GithubSource::new(REPO, None, prereleases), nightly, channel }, None, None).ok()
 }
 
@@ -844,7 +850,8 @@ pub fn restart_to_update() {
 /// The one-time "star it on GitHub" strip: after a week and 30 starts, until answered.
 pub fn star_due(s: &crate::settings::Settings) -> bool {
     let now = chrono::Utc::now().timestamp_millis();
-    !s.star_asked && s.first_start_ms > 0 && s.starts >= 30 && now - s.first_start_ms >= 7 * 24 * 3600 * 1000
+    // (a brand of the fork does not ask in the author's name; About has the links to the author's project)
+    !rf_brand::BRANDED && !s.star_asked && s.first_start_ms > 0 && s.starts >= 30 && now - s.first_start_ms >= 7 * 24 * 3600 * 1000
 }
 
 /// Where a coffee is bought (the README's button).
@@ -859,7 +866,7 @@ pub fn donate_due(s: &crate::settings::Settings) -> bool {
 }
 
 fn donate_due_at(s: &crate::settings::Settings, now: i64) -> bool {
-    if s.donate_never || star_due(s) || s.first_start_ms == 0 {
+    if rf_brand::BRANDED || s.donate_never || star_due(s) || s.first_start_ms == 0 {
         return false;
     }
     if s.starts < 40 {

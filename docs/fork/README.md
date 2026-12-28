@@ -9,4 +9,6 @@ El repositori és públic: no posar-hi contrasenyes, claus, dades personals ni i
 
 ## Índex
 
-Encara no hi ha cap document. Cada document nou s'afegeix a aquesta llista.
+- [Marques](marques.md): com es fan les versions amb nom i icona propis.
+
+Cada document nou s'afegeix a aquesta llista.

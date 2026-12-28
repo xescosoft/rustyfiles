@@ -21,7 +21,7 @@ fn version_resource(description: &str, file: &str) {
         kind = if file.ends_with(".dll") { "0x2" } else { "0x1" },
     );
     let path = out.join("version.rc");
-    std::fs::write(&path, rc).expect("write version.rc");
+    std::fs::write(&path, rf_brand::resource(&rc)).expect("write version.rc");
     // (the program only, not the library other crates link)
     embed_resource::compile_for(&path, ["rustyfiles-shellguard"], embed_resource::NONE).manifest_optional().expect("embed the version resource");
 }

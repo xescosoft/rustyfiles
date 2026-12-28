@@ -209,7 +209,7 @@ fn other_tasks_left() -> bool {
     (1..=n).any(|i| {
         unsafe { tasks.get_Item(&VARIANT::from(i)) }
             .and_then(|t| unsafe { t.Name() })
-            .is_ok_and(|name| name.to_string().starts_with("rustyfiles helper "))
+            .is_ok_and(|name| name.to_string().starts_with(&format!("{} helper ", rf_brand::ID)))
     })
 }
 
@@ -673,7 +673,7 @@ fn confirm_shortcut_change(path: &Path, old_target: &str, old_args: &str, target
         MessageBoxW(
             None,
             &HSTRING::from(text),
-            &HSTRING::from(title),
+            &HSTRING::from(&*rf_brand::text(title)),
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL,
         )
     };
@@ -721,7 +721,7 @@ fn confirm_shared_delete(names: &[String]) -> bool {
         ),
     };
     let answer = unsafe {
-        MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL)
+        MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(&*rf_brand::text(title)), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL)
     };
     answer == IDYES
 }
@@ -892,7 +892,7 @@ fn confirm_usb(stop: Option<char>, what: &str) -> bool {
         (DialogLang::English, None) => ("rustyfiles administrator helper", format!("Turn this USB device back on?\n\n  {what}\n\nIf you did not ask for this, choose No.")),
     };
     let answer = unsafe {
-        MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL)
+        MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(&*rf_brand::text(title)), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL)
     };
     answer == IDYES
 }

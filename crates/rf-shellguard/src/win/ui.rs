@@ -24,7 +24,7 @@ impl Ui for RealUi {
         if body.is_empty() {
             return;
         }
-        let (text, title) = (wide(&body), wide(messages::TITLE));
+        let (text, title) = (wide(&rf_brand::text(&body)), wide(messages::TITLE));
         // SAFETY: both strings are NUL-terminated. Blocks until the user closes it.
         unsafe {
             MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);

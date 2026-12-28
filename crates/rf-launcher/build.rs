@@ -19,7 +19,7 @@ fn resources() {
         "1 ICON \"{icon}\"\n1 VERSIONINFO\nFILEVERSION {commas}\nPRODUCTVERSION {commas}\nFILEOS 0x40004\nFILETYPE 0x1\nBEGIN\n  BLOCK \"StringFileInfo\"\n  BEGIN\n    BLOCK \"040904B0\"\n    BEGIN\n      VALUE \"CompanyName\", \"Gelen Medya\"\n      VALUE \"FileDescription\", \"rustyfiles launcher\"\n      VALUE \"ProductName\", \"rustyfiles\"\n      VALUE \"FileVersion\", \"{ver}\"\n      VALUE \"ProductVersion\", \"{ver}\"\n      VALUE \"OriginalFilename\", \"rustyfiles-launcher.exe\"\n      VALUE \"LegalCopyright\", \"MIT License\"\n    END\n  END\n  BLOCK \"VarFileInfo\"\n  BEGIN\n    VALUE \"Translation\", 0x0409, 0x04B0\n  END\nEND\n"
     );
     let path = out.join("launcher.rc");
-    std::fs::write(&path, rc).expect("write launcher.rc");
+    std::fs::write(&path, rf_brand::resource(&rc)).expect("write launcher.rc");
     embed_resource::compile_for(&path, ["rustyfiles-launcher", "rustyfiles-open"], embed_resource::NONE)
         .manifest_optional()
         .expect("embed the launcher's resources");
@@ -31,6 +31,6 @@ fn resources() {
         "1 ICON \"{dl_icon}\"\n1 VERSIONINFO\nFILEVERSION {commas}\nPRODUCTVERSION {commas}\nFILEOS 0x40004\nFILETYPE 0x1\nBEGIN\n  BLOCK \"StringFileInfo\"\n  BEGIN\n    BLOCK \"040904B0\"\n    BEGIN\n      VALUE \"CompanyName\", \"Gelen Medya\"\n      VALUE \"FileDescription\", \"DirectLook\"\n      VALUE \"ProductName\", \"rustyfiles\"\n      VALUE \"FileVersion\", \"{ver}\"\n      VALUE \"ProductVersion\", \"{ver}\"\n      VALUE \"OriginalFilename\", \"directlook.exe\"\n      VALUE \"LegalCopyright\", \"MIT License\"\n    END\n  END\n  BLOCK \"VarFileInfo\"\n  BEGIN\n    VALUE \"Translation\", 0x0409, 0x04B0\n  END\nEND\n"
     );
     let dl_path = out.join("directlook.rc");
-    std::fs::write(&dl_path, dl).expect("write directlook.rc");
+    std::fs::write(&dl_path, rf_brand::resource(&dl)).expect("write directlook.rc");
     embed_resource::compile_for(&dl_path, ["directlook"], embed_resource::NONE).manifest_optional().expect("embed DirectLook's resources");
 }

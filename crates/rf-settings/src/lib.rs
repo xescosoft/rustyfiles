@@ -4395,7 +4395,7 @@ pub fn local_data_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::data_local_dir().map(|d| d.join("rustyfiles"))
+    dirs::data_local_dir().map(|d| d.join(rf_brand::ID))
 }
 
 /// `%APPDATA%\rustyfiles`, or `RUSTYFILES_CONFIG_DIR` when set (portable use, tests).
@@ -4407,7 +4407,7 @@ pub fn app_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::config_dir().map(|d| d.join("rustyfiles"))
+    dirs::config_dir().map(|d| d.join(rf_brand::ID))
 }
 
 #[cfg(all(test, windows))]

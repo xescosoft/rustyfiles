@@ -241,7 +241,7 @@ fn ask_apart(clsid: &GUID, target: &ShellTarget) -> bool {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     // (only the file manager's exe knows the argument; without a process to ask in, nothing is found out and nothing left out)
-    let Some(exe) = std::env::current_exe().ok().filter(|e| e.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe"))) else { return true };
+    let Some(exe) = std::env::current_exe().ok().filter(|e| e.file_name().is_some_and(|n| n.eq_ignore_ascii_case(rf_brand::EXE))) else { return true };
     let (kind, paths) = named_target(target);
     let child = std::process::Command::new(exe)
         .arg(ARG)

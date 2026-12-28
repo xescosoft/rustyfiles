@@ -133,7 +133,7 @@ fn ours_like(o: &OpenResults, shared: bool) -> Option<f64> {
 
 fn app_label(k: AppKind) -> &'static str {
     match k {
-        AppKind::Rustyfiles => "rustyfiles",
+        AppKind::Rustyfiles => rf_brand::NAME,
         AppKind::Explorer => t!("Dosya Gezgini"),
         AppKind::Files => "Files",
         AppKind::FilePilot => "File Pilot",
@@ -823,7 +823,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
 
     // intro: what it does, on which machine, with which apps
     let machine = st.machine.as_ref().map(machine_line).unwrap_or_default();
-    let mut chips = h_flex().gap_2().flex_wrap().child(chip(p, "bench-app-rf", "rustyfiles", true, true, |_| {}));
+    let mut chips = h_flex().gap_2().flex_wrap().child(chip(p, "bench-app-rf", rf_brand::NAME, true, true, |_| {}));
     let installed: Vec<AppKind> = st.detected.iter().map(|a| a.kind).collect();
     for kind in [AppKind::Explorer, AppKind::Files, AppKind::FilePilot, AppKind::Arke, AppKind::ExplorerPlusPlus, AppKind::DoubleCommander, AppKind::Sigma] {
         let here = installed.contains(&kind);
@@ -917,10 +917,13 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         out.push(e);
     }
     let star_asked = cx.global::<Settings>().star_asked;
-    if !star_asked {
+    if !star_asked && !rf_brand::BRANDED {
         out.push(star_card(p, &r));
     }
-    out.push(share_card(p, note_text));
+    // (a brand of the fork does not send or sign results as the original program, whose site keeps them)
+    if !rf_brand::BRANDED {
+        out.push(share_card(p, note_text));
+    }
     out.push(
         h_flex()
             .pt_1()
@@ -1104,7 +1107,7 @@ fn engines_card(p: &Palette, r: &Results) -> Option<AnyElement> {
         let mb = |m: f64| format!("+{m:.0} MB");
         let mut parts = Vec::new();
         if let Some(c) = ours.0 {
-            let mut s = format!("{}: rustyfiles {}", t!("işlemci süresi"), ms(c));
+            let mut s = format!("{}: {} {}", t!("işlemci süresi"), rf_brand::NAME, ms(c));
             if let Some((Some(tc), _, name)) = theirs {
                 s.push_str(&format!(" · {name} {}", ms(tc)));
             }
@@ -1124,7 +1127,7 @@ fn engines_card(p: &Palette, r: &Results) -> Option<AnyElement> {
         let usage = cost((v.ours_cpu_ms, v.ours_mb), Some((v.windows_cpu_ms, v.windows_mb, windows_name)));
         let (Some(a), Some(b)) = (v.ours_ms, v.windows_ms) else {
             if let Some(a) = v.ours_ms {
-                rows.push((label.to_string(), format!("rustyfiles {}", ms(a)), String::new(), usage));
+                rows.push((label.to_string(), format!("{} {}", rf_brand::NAME, ms(a)), String::new(), usage));
             }
             return;
         };
@@ -1136,7 +1139,7 @@ fn engines_card(p: &Palette, r: &Results) -> Option<AnyElement> {
         } else {
             t!("{x} daha yavaş").replace("{x}", &times(a, b))
         };
-        rows.push((label.to_string(), format!("rustyfiles {} · {windows_name} {}", ms(a), ms(b)), verdict, usage));
+        rows.push((label.to_string(), format!("{} {} · {windows_name} {}", rf_brand::NAME, ms(a), ms(b)), verdict, usage));
     };
     versus(t!("Kopyalama: 10.000 küçük dosya"), &e.copy_small, "Windows");
     versus(t!("Kopyalama: 1 GB'lık tek dosya"), &e.copy_big, "Windows");

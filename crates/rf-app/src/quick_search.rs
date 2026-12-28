@@ -2226,13 +2226,14 @@ fn first_height(max_h: f32, rows: usize) -> f32 {
 /// Small rustyfiles mark shown in the HyperSearch box so users know which app owns the Alt+Space overlay (issue 2295).
 fn hypersearch_logo() -> Option<AnyElement> {
     static LOGO: std::sync::OnceLock<Option<Arc<RenderImage>>> = std::sync::OnceLock::new();
+    static LABEL: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| rf_brand::text_static("rustyfiles HyperSearch"));
     let img = LOGO.get_or_init(|| crate::brand::small_logo_image(40)).clone()?;
     Some(
         div()
             .id("qs-brand")
             .flex_shrink_0()
             .opacity(0.85)
-            .tooltip(|_, cx| rf_ui::tooltip::label("rustyfiles HyperSearch", cx))
+            .tooltip(|_, cx| rf_ui::tooltip::label(*LABEL, cx))
             .child(gpui::img(img).size(px(20.)).object_fit(ObjectFit::Contain))
             .into_any_element(),
     )

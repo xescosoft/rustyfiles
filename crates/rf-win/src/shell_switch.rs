@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 const WINLOGON: &str = r"Software\Microsoft\Windows NT\CurrentVersion\Winlogon";
 
 /// The guard's file name, next to rustyfiles.exe in an installed copy.
-pub const GUARD_FILE: &str = "rustyfiles-shellguard.exe";
+pub const GUARD_FILE: &str = rf_brand::GUARD_EXE;
 
 /// Path to Windows' `ShellAppRuntime.exe` (present on Windows 11 22H2+; absent on Windows 10),
 /// matching `rf-shellguard`'s lookup.

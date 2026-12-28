@@ -148,7 +148,7 @@ pub enum Progress {
 /// `%LOCALAPPDATA%/rustyfiles/bench`: local, never the roaming settings folder (a roaming
 /// profile would carry 100 000 test files around).
 pub fn bench_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from).join("rustyfiles").join("bench")
+    std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from).join(rf_brand::ID).join("bench")
 }
 
 /// rustyfiles kept running in the background between its runs, as it is for everyone who has that setting on (the default of a new
@@ -157,7 +157,7 @@ pub fn bench_dir() -> PathBuf {
 /// Until 1.2.0 the speed test measured rustyfiles only from scratch, so a card put a cold rustyfiles beside an Arke or Files that
 /// was already running (a card shared on 2026-12-10: Arke 300 ms *, rustyfiles 509 ms).
 pub fn rustyfiles_warm_app() -> App {
-    let exe = std::env::current_exe().map(|p| p.with_file_name("rustyfiles.exe")).unwrap_or_default();
+    let exe = std::env::current_exe().map(|p| p.with_file_name(rf_brand::EXE)).unwrap_or_default();
     let cfg = bench_dir().join("rustyfiles-warm");
     App {
         kind: AppKind::Rustyfiles,
@@ -192,7 +192,7 @@ impl Drop for WarmCopy {
 
 /// rustyfiles itself, started fresh with its own settings folder.
 pub fn rustyfiles_app() -> App {
-    let exe = std::env::current_exe().map(|p| p.with_file_name("rustyfiles.exe")).unwrap_or_default();
+    let exe = std::env::current_exe().map(|p| p.with_file_name(rf_brand::EXE)).unwrap_or_default();
     let cfg = bench_dir().join("rustyfiles-settings");
     App {
         kind: AppKind::Rustyfiles,

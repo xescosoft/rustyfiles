@@ -1,0 +1,10 @@
+[package]
+name = "rf-brand"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The fork's brands: the program's name, folders, registry names and icons, chosen when it is built (see docs/fork/marques.md)"
+
+# No dependencies: the small programs (rf-launcher, rf-elevate, rf-shellguard, the dialog DLL) and the build scripts use it too.
+[dependencies]

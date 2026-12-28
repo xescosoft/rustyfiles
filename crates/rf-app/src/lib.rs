@@ -45,6 +45,7 @@ mod bench_view;
 #[cfg(windows)]
 mod fast_start;
 mod brand;
+mod fork_about;
 mod ui_font;
 mod settings_bundle;
 mod settings_transfer;
@@ -419,9 +420,9 @@ pub(crate) fn file_dialogs_turned_off_by_hand() -> bool {
 pub(crate) fn dialog_registration(mode: DialogReg) -> anyhow::Result<bool> {
     use rf_win::dialog_reg as reg;
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or_else(|| anyhow::anyhow!("no LOCALAPPDATA"))?);
-    let root = local.join("rustyfiles-dialog");
+    let root = local.join(format!("{}-dialog", rf_brand::ID));
     // (where it was until 1.3.5-beta.2)
-    let former = local.join("rustyfiles").join("dialog");
+    let former = local.join(rf_brand::ID).join("dialog");
     // nothing of ours registered and no copies kept: nothing to follow, and no folder is made (issue 657: the portable copy made
     // %LocalAppData%\rustyfiles at every start)
     if mode == DialogReg::Follow && !root.exists() && !former.exists() && !reg::any_ours(reg::CLASSES) {
@@ -429,7 +430,7 @@ pub(crate) fn dialog_registration(mode: DialogReg) -> anyhow::Result<bool> {
     }
     let _ = std::fs::create_dir_all(&root);
     // (the DLL writes its log here, and makes no folder of its own in the user's profile)
-    let _ = std::fs::create_dir_all(local.join("rustyfiles"));
+    let _ = std::fs::create_dir_all(local.join(rf_brand::ID));
     let _lock = FileLock::take(&root.join(".lock"));
     let dll = if mode == DialogReg::Enable || reg::any_ours(reg::CLASSES) { dialog_copy(&root) } else { None };
     let mut changed = match (mode, &dll) {
@@ -437,7 +438,7 @@ pub(crate) fn dialog_registration(mode: DialogReg) -> anyhow::Result<bool> {
             reg::enable(dll, reg::CLASSES)?;
             true
         }
-        (DialogReg::Enable, None) => anyhow::bail!("{} could not be copied from next to rustyfiles.exe", reg::DLL_NAME),
+        (DialogReg::Enable, None) => anyhow::bail!("{} could not be copied from next to {}", reg::DLL_NAME, rf_brand::EXE),
         (DialogReg::Follow, Some(dll)) => reg::point_to(dll, reg::CLASSES),
         (DialogReg::Follow, None) => false,
     };
@@ -584,7 +585,7 @@ mod dialog_copy_tests {
 fn store_leaves_something() -> bool {
     let helper = std::env::var_os("ProgramW6432")
         .or_else(|| std::env::var_os("ProgramFiles"))
-        .is_some_and(|pf| std::path::Path::new(&pf).join(r"rustyfiles-helper\rustyfiles-elevated.exe").exists());
+        .is_some_and(|pf| std::path::Path::new(&pf).join(rf_brand::HELPER_DIR).join(rf_brand::HELPER_EXE).exists());
     let autohide = crate::settings::path().and_then(|p| p.parent().map(|d| d.join(rf_win::taskbar_autohide::NOTE_FILE))).is_some_and(|n| n.exists());
     rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES)
         || rf_win::dialog_reg::any_ours(rf_win::dialog_reg::CLASSES)
@@ -1921,7 +1922,7 @@ pub fn main() {
     // (nor from the switcher preview, a try-out of one window: it re-points nothing in the registry, config directory or not)
     // (nor from a portable copy while the installed one is there: those registrations are the installed copy's, discussion 1208)
     let portable_beside_installed = rf_win::portable::data_dir().is_some()
-        && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(r"rustyfiles\current\rustyfiles.exe").is_file());
+        && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(rf_brand::ID).join("current").join(rf_brand::EXE).is_file());
     let registers = pick.is_none() && !dock && !switcher_preview && std::env::var_os("RUSTYFILES_CONFIG_DIR").is_none() && !portable_beside_installed;
     let _ = std::thread::Builder::new().name("rf-start-checks".into()).spawn(move || {
         // copies opened/copied out of archives days ago, and drops from archivers a transfer never finished with
@@ -2065,7 +2066,7 @@ pub fn main() {
             if !background_start && !no_window {
                 crate::i18n::set(settings::Settings::load().language);
                 rf_win::single_instance::notice(
-                    "rustyfiles",
+                    rf_brand::NAME,
                     t!("rustyfiles zaten yönetici olarak çalışıyor ve normal açılan bir rustyfiles ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp rustyfiles'ı yeniden açın."),
                 );
             }

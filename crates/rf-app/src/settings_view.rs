@@ -641,7 +641,10 @@ fn no_results(p: &Palette, s: &Settings, all: &[Found], query: &str) -> Vec<AnyE
             );
         }
     }
-    rows.push(link_row(p, "set-found-discord", L::Users, t!("Discord'da sorun"), None, |_, _| open_url(DISCORD_URL)));
+    // (help with a brand of the fork is ours to give, not the author's)
+    if !rf_brand::BRANDED {
+        rows.push(link_row(p, "set-found-discord", L::Users, t!("Discord'da sorun"), None, |_, _| open_url(DISCORD_URL)));
+    }
     // (Windows' catalogue is read once in the background: until then there is nothing to show, and the next keystroke has it)
     let windows: Vec<crate::quick_search::Item> = crate::settings_rows::find(&crate::quick_search::fold(query), &|_| 0).into_iter().take(3).collect();
     if windows.is_empty() {
@@ -1942,7 +1945,7 @@ fn group_heading(p: &Palette, title: &str) -> AnyElement {
     typography::LABEL.apply(div()).pt_5().pb(space::XS).text_color(p.text).child(title.to_string()).into_any_element()
 }
 
-fn link_row(p: &Palette, id: &'static str, icon: L, title: &str, desc: Option<&str>, run: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+pub(crate) fn link_row(p: &Palette, id: &'static str, icon: L, title: &str, desc: Option<&str>, run: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
     shell(p)
         .id(id)
         .hover(|s| s.bg(p.pressed))
@@ -8488,7 +8491,7 @@ mod space_opens_tests {
 
 fn look_starts_with_windows(on: bool) {
     if let Some((exe, args)) = crate::look::ipc::start_with_windows_command() {
-        if let Err(e) = rf_win::dialogs::set_start_with_windows_as("DirectLook", &exe, &args, on) {
+        if let Err(e) = rf_win::dialogs::set_start_with_windows_as(rf_brand::LOOK_RUN, &exe, &args, on) {
             log::warn!("DirectLook start with Windows: {e}");
         }
     }
@@ -9825,10 +9828,15 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         card(
             p,
             L::FolderOpen,
-            "rustyfiles",
+            rf_brand::NAME,
             Some(&version),
-            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("rustyfiles {ver}")))),
+            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("{} {ver}", rf_brand::NAME)))),
         ),
+    ];
+    if rf_brand::BRANDED {
+        v.extend(crate::fork_about::rows(p));
+    } else {
+        v.extend([
         section(p, "GitHub"),
         link_row(p, "gh-star", L::Star, t!("GitHub'da yıldız ver"), Some(t!("rustyfiles işinize yarıyorsa başkalarının da bulmasına yardım eder.")), |_, _| open_url(REPO_URL)),
         link_row(p, "coffee", L::Coffee, t!("Geliştiriciye bir kahve ısmarla"), Some(t!("rustyfiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.")), |_, _| open_url(crate::installer::DONATE)),
@@ -9844,6 +9852,9 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         link_row(p, "site", L::Globe, t!("Web sitesi"), Some("rustyfiles.com"), |_, _| open_url(SITE_URL)),
         link_row(p, "discord", L::Users, t!("Discord sunucusu"), Some(t!("Soru sor, fikir paylaş, yeni sürümlerden haberdar ol.")), |_, _| open_url(DISCORD_URL)),
         link_row(p, "reddit", L::MessageCircle, "Reddit", Some("r/rustyfilesapp"), |_, _| open_url(REDDIT_URL)),
+        ]);
+    }
+    v.extend([
         div()
             .px_1()
             .text_xs()
@@ -9898,13 +9909,14 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
             },
             cx,
         ),
-    ];
+    ]);
     // System › Updates (design 1.11, M21): the update card, the switches for our own updates and the skipped version. WHY: people
     // looked for the update channel under General and Advanced; About was the one place they did not look
     part_at(v.len(), Sub::Updates);
-    v.push(update_card(p, &s));
+    v.push(if rf_brand::BRANDED && rf_brand::UPDATE_REPO.is_none() { crate::fork_about::updates_card(p) } else { update_card(p, &s) });
     // the Store edition is updated by the Store: the switches for our own updates have nothing to switch there
-    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() {
+    // (and a brand of the fork with no update address has none at all)
+    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() || (rf_brand::BRANDED && rf_brand::UPDATE_REPO.is_none()) {
         Vec::new()
     } else {
         vec![
@@ -10054,8 +10066,8 @@ fn pick_into(window: &mut Window, cx: &mut App, title: &str, target: PickTarget)
             1 | 4 | 5 | 6 => pick(owner, &title, Pick::File { filters: &f(&exe) }),
             7 => pick(owner, &title, Pick::File { filters: &[("QuickLook", "QuickLook.exe")] }),
             8 => pick(owner, &title, Pick::File { filters: &f(&docx) }),
-            2 if crate::themes::list().is_empty() => pick(owner, &title, Pick::Save { filters: &f(&toml), default_name: "rustyfiles-ayarlar.toml" }),
-            2 => pick(owner, &title, Pick::Save { filters: &f(&with_themes), default_name: "rustyfiles-ayarlar.zip" }),
+            2 if crate::themes::list().is_empty() => pick(owner, &title, Pick::Save { filters: &f(&toml), default_name: &format!("{}-ayarlar.toml", rf_brand::ID) }),
+            2 => pick(owner, &title, Pick::Save { filters: &f(&with_themes), default_name: &format!("{}-ayarlar.zip", rf_brand::ID) }),
             _ => pick(owner, &title, Pick::File { filters: &f(&import) }),
         };
         let _ = tx.send(r);

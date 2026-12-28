@@ -143,7 +143,7 @@ pub fn launch(path: &Path, property: &str, ascending: bool) -> anyhow::Result<()
     let path = path.as_path();
     let exe = std::env::current_exe()?;
     // (only the file manager's exe answers the argument: DirectLook's would show a window)
-    if !exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe")) {
+    if !exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case(rf_brand::EXE)) {
         anyhow::bail!("not the file manager's process");
     }
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;

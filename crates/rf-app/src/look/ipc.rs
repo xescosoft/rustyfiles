@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use super::ShowOpts;
 
 /// DirectLook'un tek örnek adı (boru ve kilit).
-pub const APP: &str = "directlook";
+pub const APP: &str = rf_brand::LOOK;
 
 /// The single-instance name. `RUSTYFILES_LOOK_INSTANCE=<x>` gives a test copy its own
 /// ("directlook-<x>"), so it never talks to the user's running DirectLook.
@@ -160,7 +160,7 @@ impl ToApp {
 /// rf-launcher's directlook.exe stub, so a preview waits for no extra process. (On Linux the program is plain "rustyfiles", issue 2.)
 pub fn exe() -> Option<PathBuf> {
     let me = std::env::current_exe().ok()?;
-    let p = me.with_file_name(format!("rustyfiles{}", std::env::consts::EXE_SUFFIX));
+    let p = me.with_file_name(format!("{}{}", rf_brand::ID, std::env::consts::EXE_SUFFIX));
     Some(if p.exists() { p } else { me })
 }
 

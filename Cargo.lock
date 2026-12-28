@@ -6585,6 +6585,7 @@ dependencies = [
  "raw-window-handle",
  "resvg",
  "rf-archive",
+ "rf-brand",
  "rf-convert",
  "rf-core",
  "rf-dialog",
@@ -6639,6 +6640,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rf-brand"
+version = "1.3.5"
+
+[[package]]
 name = "rf-convert"
 version = "1.3.5"
 dependencies = [
@@ -6689,6 +6694,7 @@ name = "rf-dialog"
 version = "1.3.5"
 dependencies = [
  "embed-resource",
+ "rf-brand",
  "serde",
  "serde_json",
  "windows",
@@ -6701,6 +6707,7 @@ version = "1.3.5"
 dependencies = [
  "embed-resource",
  "rayon",
+ "rf-brand",
  "windows",
 ]
 
@@ -6722,6 +6729,7 @@ dependencies = [
  "flate2",
  "log",
  "parking_lot 0.12.5",
+ "rf-brand",
  "rf-core",
  "serde",
  "serde_json",
@@ -6744,6 +6752,7 @@ version = "1.3.5"
 dependencies = [
  "anyhow",
  "embed-resource",
+ "rf-brand",
  "windows",
  "windows-registry",
 ]
@@ -6822,6 +6831,7 @@ dependencies = [
  "gpui",
  "log",
  "parking_lot 0.12.5",
+ "rf-brand",
  "rf-core",
  "rf-i18n",
  "rf-linux",
@@ -6836,6 +6846,7 @@ name = "rf-shellguard"
 version = "1.3.5"
 dependencies = [
  "embed-resource",
+ "rf-brand",
  "windows",
 ]
 
@@ -6875,6 +6886,7 @@ dependencies = [
  "png",
  "rayon",
  "resvg",
+ "rf-brand",
  "rf-convert",
  "rf-core",
  "rf-glass",

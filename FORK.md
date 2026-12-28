@@ -116,7 +116,8 @@ Els instal·ladors van a [`installers/`](installers/README.md).
 
 El programa pot sortir amb més d'una marca. Xesco Files n'és una.
 
-- Un sol codi a `master`; la marca es tria en compilar. Cap branca per marca.
+- Un sol codi a `master`; la marca es tria en compilar. Cap branca per marca. Com funciona: [`docs/fork/marques.md`](docs/fork/marques.md).
+- Només es distribueix el que surt de `brands\build.ps1`, mai un `cargo build` directe.
 - **Cada versió es publica amb totes les marques alhora**, amb el mateix número de versió.
 - Cada marca té nom, icones, instal·lador, carpetes i claus de registre propis, perquè puguin conviure.
 - Totes porten els mateixos crèdits i llicències de l'autor original.
@@ -129,10 +130,12 @@ El programa pot sortir amb més d'una marca. Xesco Files n'és una.
 - [ ] Icones pròpies de cada marca.
 - [ ] Script d'Inno Setup 6 per a la modalitat normal.
 - [ ] Desinstal·lar net: en el codi actual, desfer els canvis de Windows depèn de Velopack i només afecta l'usuari que desinstal·la.
-- [ ] Actualitzador: `REPO`, `NIGHTLY_REPO` i l'API de Releases a `crates/rf-app/src/installer.rs`. Si no, la nostra versió es pot substituir per l'oficial.
-- [ ] Identitat pròpia: `packId` de Velopack, carpeta d'instal·lació, carpeta de configuració i claus de registre, perquè convisqui amb l'original.
-- [ ] Metadades de l'exe (`CompanyName`, `ProductName`): `build.rs` dels crates i opcions de `vpk`.
-- [ ] Enllaços a l'autor: `settings_view.rs`, `bench_view.rs`, `whats_new.rs`, `look/viewers/markdown.rs` (rf-app), `addrcmd.rs` (rf-core), `shell.rs` (rf-win). Els de suport es canvien; els de crèdit es queden.
+- [x] Actualitzador de l'autor apagat. Per tenir-ne un de nostre: clau `updates` de la marca.
+- [x] Identitat pròpia: carpetes, configuració i claus de registre, perquè convisqui amb l'original.
+- [ ] `packId` de Velopack i carpeta d'instal·lació.
+- [x] Metadades de l'exe (`CompanyName`, `ProductName`).
+- [ ] Les mateixes metadades a les opcions de `vpk`.
+- [x] Enllaços a l'autor: els de suport no surten a les marques; els de crèdit es queden. Falta posar una adreça de suport nostra (`support`).
 - [ ] Catàlegs `addons.json` i `themes.json`: es llegeixen del repositori de l'autor. Decidir si ho mantenim.
 - [ ] Signatura de codi pròpia, o assumir avisos de SmartScreen.
 - [ ] Provar-lo a Windows 11 i a Windows 10.

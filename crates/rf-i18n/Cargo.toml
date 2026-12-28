@@ -10,6 +10,7 @@ description = "rustyfiles' interface languages: the t! macro, the English table 
 test-threads = []
 
 [dependencies]
+rf-brand.workspace = true
 rf-core.workspace = true
 log.workspace = true
 serde.workspace = true

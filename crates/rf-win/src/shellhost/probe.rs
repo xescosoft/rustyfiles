@@ -14,7 +14,7 @@ use super::mode::{Owner, ShellMode};
 use crate::desktop::monitors::MonitorInfo;
 
 /// The watchdog program that the per-user Shell value will point at one day; the host looks for it next to its own exe.
-pub const GUARD_EXE: &str = "rustyfiles-shellguard.exe";
+pub const GUARD_EXE: &str = rf_brand::GUARD_EXE;
 
 const WINLOGON: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon";
 const CURRENT_VERSION: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";

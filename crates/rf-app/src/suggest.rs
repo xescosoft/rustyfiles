@@ -126,7 +126,7 @@ enum InvitationAnswer {
 
 /// One place on Home. An unanswered invitation keeps it for every visit that local day, even after a restart.
 fn invitation_due(s: &Settings, f: &Facts) -> Option<Invitation> {
-    if s.tips_off || f.busy || f.other_strip || same_day(s.strip_answered_ms, f.now_ms) {
+    if rf_brand::BRANDED || s.tips_off || f.busy || f.other_strip || same_day(s.strip_answered_ms, f.now_ms) {
         return None;
     }
     let age = f.now_ms.saturating_sub(s.first_start_ms);

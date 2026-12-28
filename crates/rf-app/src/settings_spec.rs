@@ -1658,7 +1658,7 @@ pub(crate) fn place_of(field: &str) -> Option<&'static Place> {
 /// `rustyfiles.exe --settings=dock/dock#dock_autohide`. `None` for a field with no page.
 pub(crate) fn link_of(field: &str) -> Option<String> {
     let page = place_of(field)?.page?;
-    Some(format!("rustyfiles.exe --settings={}#{field}", page.address()))
+    Some(format!("{} --settings={}#{field}", rf_brand::EXE, page.address()))
 }
 
 // ---------------------------------------------------------------- the trail of the redesign's renames and moves (design 4.14, M31)

@@ -1,0 +1,59 @@
+# Marques
+
+Un sol codi, diverses marques. La marca es tria en compilar, amb la variable `RF_BRAND`.
+
+## On és cada cosa
+
+| Què | On |
+|---|---|
+| Dades d'una marca pública | `brands/<marca>/` |
+| Dades d'una marca que no s'ha de publicar | `brands/private/<marca>/` (git no la puja) |
+| Noms de fitxers, carpetes i registre | `crates/rf-brand` |
+| Crèdits i textos nostres dins del programa | `crates/rf-app/src/fork_about.rs` |
+
+Cada carpeta de marca té `brand.txt`, `icon.ico`, `look.ico` (vista prèvia), `logo.svg` i `wordmark.svg`.
+
+| Clau de `brand.txt` | Què és |
+|---|---|
+| `name` | Nom visible. |
+| `id` | Nom tècnic, només lletres i xifres. **No canviar-lo un cop publicat**: anomena les carpetes i el registre de l'usuari. |
+| `publisher` | Editor. |
+| `support` | Adreça https d'ajuda. Buida: no es mostra. |
+| `updates` | Repositori de GitHub nostre d'on s'actualitza. Buida: no s'actualitza. |
+
+`name` i `id` no poden contenir el nom de l'original: la compilació falla.
+
+## Compilar
+
+```powershell
+powershell -ExecutionPolicy Bypass -File brands\build.ps1 xesco-files
+```
+
+Es poden posar diverses marques seguides. El resultat queda a `target\brands\<id>\`.
+
+**Només es distribueix el que surt d'aquest script.** Un `cargo build` normal, sense `RF_BRAND`, conserva els noms de l'original perquè
+els seus tests continuïn servint: és només per desenvolupar.
+
+## Què canvia amb la marca
+
+- Nom, icones, editor i nom dels exe. El copyright de l'exe continua citant Özer Güzel.
+- Carpetes de configuració i de dades, claus de registre, tasques programades, inici amb Windows i connexions internes.
+- «Quant a»: «Basat en rustyfiles», amb enllaç a l'autor i al seu cafè. No hi ha els seus enllaços de suport.
+- No surten els avisos que demanen estrelles, donacions o ressenyes en nom de l'autor, ni compartir el test de velocitat a la seva web.
+
+## Què no canvia, expressament
+
+- **Actualitzador:** apagat sempre, també sense marca. Mai no baixa versions de l'autor.
+- Els catàlegs de complements i temes encara es llegeixen del repositori de l'autor. Pendent de decidir.
+- El protocol per enviar fitxers a prop és el mateix, i es pot parlar amb l'original.
+- Els senyals del vigilant de la barra de tasques són compartits. El Dock i el mode «Windows shell» són per a un sol programa alhora.
+- Alguns noms interns (temporals, registre d'errors `rustyfiles.log`) es queden, per tenir menys conflictes amb l'autor.
+
+## Icones
+
+Les actuals són **provisionals**, fetes amb `brands\make-assets.ps1`. No fan servir res del logo original; les lletres són
+Bricolage Grotesque (OFL 1.1), que ja ve amb el programa.
+
+## Després de portar canvis de l'autor
+
+Buscar noms nous de l'original que hagin d'anar per marca: rutes, claus de registre, `rustyfiles.exe` i enllaços de suport.

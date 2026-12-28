@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::shortcut;
 
 /// The name Velopack gives the shortcuts (the package title).
-const LINK: &str = "rustyfiles.lnk";
+const LINK: &str = rf_brand::LINK;
 
 /// The places rustyfiles' shortcuts are kept in: the Start menu's programs, the desktop, the taskbar's pins.
 pub fn candidates() -> Vec<PathBuf> {
@@ -27,7 +27,7 @@ pub fn candidates() -> Vec<PathBuf> {
 
 /// Whether a shortcut's target is rustyfiles' program.
 pub(crate) fn points_at_us(target: &str) -> bool {
-    Path::new(target).file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe"))
+    Path::new(target).file_name().is_some_and(|n| n.eq_ignore_ascii_case(rf_brand::EXE))
 }
 
 /// The icon (`path`, index) a shortcut should have for the choice `wanted` (`None`: the program's own, an empty location).

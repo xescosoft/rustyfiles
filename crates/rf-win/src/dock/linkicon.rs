@@ -80,7 +80,7 @@ pub fn icon_source(icon: &LinkIcon) -> IconSource {
 
 /// Whether `program` names rustyfiles' own executable.
 pub fn is_own_program(program: &Path) -> bool {
-    program.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe"))
+    program.file_name().is_some_and(|n| n.eq_ignore_ascii_case(rf_brand::EXE))
 }
 
 fn own_app_icon_of(wanted: Option<&str>, force_default: bool, exists: impl Fn(&Path) -> bool) -> OwnAppIcon {

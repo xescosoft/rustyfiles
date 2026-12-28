@@ -321,7 +321,16 @@ pub fn is_tr() -> bool {
 }
 
 static EN: LazyLock<HashMap<&'static str, &'static str>> =
-    LazyLock::new(|| crate::i18n_en::EN.iter().copied().collect());
+    LazyLock::new(|| crate::i18n_en::EN.iter().map(|&(tr, en)| (tr, rf_brand::text_static(en))).collect());
+
+/// A Turkish text as it is shown: the program's name in it is the brand's (`rf-brand`). Each one is made once.
+fn shown_tr(tr: &'static str) -> &'static str {
+    static MADE: LazyLock<parking_lot::Mutex<HashMap<&'static str, &'static str>>> = LazyLock::new(Default::default);
+    if !rf_brand::BRANDED || !tr.contains("rustyfiles") {
+        return tr;
+    }
+    MADE.lock().entry(tr).or_insert_with(|| rf_brand::text_static(tr))
+}
 
 /// Compact unpacked locale table: one contiguous text allocation plus a sorted index.
 struct LocaleTable {
@@ -369,6 +378,10 @@ fn unpack(code: &str, packed: &[u8]) -> LocaleTable {
         log::warn!("i18n: {code} could not be unpacked: {e}");
         return LocaleTable::empty();
     }
+    // (the brand's name in place of the original's, before the places of the texts are counted)
+    if let std::borrow::Cow::Owned(own) = rf_brand::text(&text) {
+        text = own;
+    }
     let (ids, _) = LOCALE_DATA[..LOCALE_IDS * 4].as_chunks::<4>();
     if text.split('\0').count() != ids.len() {
         log::warn!("i18n: {code} has another number of texts than ids");
@@ -414,7 +427,7 @@ pub fn english_of(shown: &str) -> Option<&'static str> {
         let mut m: HashMap<&'static str, &'static str> = HashMap::with_capacity(EN.len());
         for (&tr, &en) in EN.iter() {
             let local = match i {
-                None => tr,
+                None => shown_tr(tr),
                 Some(i) => table(i).and_then(|t| t.get(key_id(tr))).unwrap_or(en),
             };
             m.entry(local).or_insert(en);
@@ -441,13 +454,13 @@ fn lookup(key: &str) -> Option<&'static str> {
 /// Translates a Turkish literal. Missing entries fall back to English, then to the Turkish text.
 pub fn t(tr: &'static str) -> &'static str {
     if is_tr() {
-        return tr;
+        return shown_tr(tr);
     }
     match lookup(tr) {
         Some(s) => s,
         None => {
             log::debug!("i18n: missing text for {tr:?}");
-            tr
+            shown_tr(tr)
         }
     }
 }
@@ -457,7 +470,7 @@ pub fn t(tr: &'static str) -> &'static str {
 /// "Geri al" in Polish).
 pub fn t_tip(tr: &'static str) -> String {
     if is_tr() {
-        return tr.to_string();
+        return shown_tr(tr).to_string();
     }
     if let Some(s) = lookup(tr) {
         return s.to_string();
@@ -472,8 +485,8 @@ pub fn t_tip(tr: &'static str) -> String {
 /// (e.g. "Açık" = "Light" theme vs "On" toggle). Other languages key it by the English text.
 pub fn tx(tr: &'static str, en: &'static str) -> &'static str {
     match active() {
-        Lang::Tr | Lang::System => tr,
-        Lang::En => en,
+        Lang::Tr | Lang::System => shown_tr(tr),
+        Lang::En => rf_brand::text_static(en),
         Lang::Other(i) => table(i).and_then(|t| t.get(key_id(&format!("en:{en}")))).unwrap_or(en),
     }
 }
@@ -489,7 +502,7 @@ fn coded(s: &str) -> Option<(&str, &str)> {
 
 pub fn td(s: &str) -> String {
     if is_tr() {
-        return s.to_string();
+        return rf_brand::text(s).into_owned();
     }
     if let Some(t) = lookup(s) {
         return t.to_string();

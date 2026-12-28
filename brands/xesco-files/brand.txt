@@ -1,0 +1,6 @@
+# Marca pública. Què vol dir cada clau: docs/fork/marques.md
+name = Xesco Files
+id = XescoFiles
+publisher = Xescosoft
+support =
+updates =

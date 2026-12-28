@@ -1,0 +1,98 @@
+# Draws a brand's PROVISIONAL icons: a folder with a letter, and the name beside it. Nothing of the original's logo is used.
+#   powershell -File brands\make-assets.ps1 -Dir brands\xesco-files -Name "Xesco Files" -Letter X -Top "#2dd4bf" -Bottom "#0f766e"
+# The letters are outlines of Bricolage Grotesque (SIL OFL 1.1, crates/rf-app/assets/fonts/OFL.txt), which rustyfiles ships.
+param(
+    [Parameter(Mandatory)][string]$Dir,
+    [Parameter(Mandatory)][string]$Name,
+    [Parameter(Mandatory)][string]$Letter,
+    [Parameter(Mandatory)][string]$Top,
+    [Parameter(Mandatory)][string]$Bottom
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
+$inv = [Globalization.CultureInfo]::InvariantCulture
+$fonts = Resolve-Path (Join-Path $PSScriptRoot '..\crates\rf-app\assets\fonts')
+$family = [Windows.Media.Fonts]::GetFontFamilies([Uri]("file:///" + $fonts.Path.Replace('\', '/') + '/')) |
+    Where-Object { $_.Source -match 'Bricolage Grotesque 96pt' } | Select-Object -First 1
+if (-not $family) { throw 'Bricolage Grotesque was not found' }
+$face = New-Object Windows.Media.Typeface($family, [Windows.FontStyles]::Normal, [Windows.FontWeights]::SemiBold, [Windows.FontStretches]::Normal)
+
+function Get-Outline([string]$text, [double]$size) {
+    $f = New-Object Windows.Media.FormattedText($text, $inv, 'LeftToRight', $face, $size, [Windows.Media.Brushes]::Black, 1.0)
+    $f.BuildGeometry((New-Object Windows.Point(0, 0)))
+}
+# The outline moved so that its box is centred on ($cx, $cy), or starts at $cx when $left is set.
+function Move-Outline($g, [double]$cx, [double]$cy, [switch]$Left) {
+    $b = $g.Bounds
+    $x = if ($Left) { $cx - $b.X } else { $cx - $b.X - $b.Width / 2 }
+    $c = $g.Clone(); $c.Transform = New-Object Windows.Media.TranslateTransform($x, ($cy - $b.Y - $b.Height / 2))
+    [Windows.Media.PathGeometry]::CreateFromGeometry($c)
+}
+function Get-PathText($g) { ($g.ToString($inv)) -replace '^F[01]', '' }
+
+$folder = 'M92,232 C92,187 128,151 173,151 L375,151 C400,151 424,162 440,181 L489,238 L851,238 C896,238 932,274 932,319 L932,792 C932,837 896,873 851,873 L173,873 C128,873 92,837 92,792 Z'
+$front = 'M92,392 C92,347 128,311 173,311 L851,311 C896,311 932,347 932,392 L932,792 C932,837 896,873 851,873 L173,873 C128,873 92,837 92,792 Z'
+$ring = 'M512,400 A170,170 0 1 0 512.01,400 Z M512,462 A108,108 0 1 1 511.99,462 Z M632,650 L742,760 L700,802 L590,692 Z'
+$letterPath = Get-PathText (Move-Outline (Get-Outline $Letter 520) 512 592)
+
+function New-Body([string]$mark) {
+    @"
+<defs>
+<linearGradient id="back" gradientUnits="userSpaceOnUse" x1="0" y1="151" x2="0" y2="873"><stop offset="0" stop-color="$Bottom"/><stop offset="1" stop-color="$Bottom"/></linearGradient>
+<linearGradient id="front" gradientUnits="userSpaceOnUse" x1="0" y1="311" x2="0" y2="873"><stop offset="0" stop-color="$Top"/><stop offset="1" stop-color="$Bottom"/></linearGradient>
+</defs>
+<path fill="url(#back)" d="$folder"/>
+<path fill="url(#front)" d="$front"/>
+<path fill="#ffffff" fill-rule="evenodd" d="$mark"/>
+"@
+}
+
+function Write-Icon([string]$path, [string]$mark) {
+    $solid = { param($c) New-Object Windows.Media.SolidColorBrush([Windows.Media.ColorConverter]::ConvertFromString($c)) }
+    $grad = New-Object Windows.Media.LinearGradientBrush([Windows.Media.ColorConverter]::ConvertFromString($Top), [Windows.Media.ColorConverter]::ConvertFromString($Bottom), 90)
+    $pngs = foreach ($n in 16, 20, 24, 32, 40, 48, 64, 128, 256) {
+        $v = New-Object Windows.Media.DrawingVisual
+        $d = $v.RenderOpen()
+        $d.PushTransform((New-Object Windows.Media.ScaleTransform(($n / 1024), ($n / 1024))))
+        $d.DrawGeometry((& $solid $Bottom), $null, [Windows.Media.Geometry]::Parse($folder))
+        $d.DrawGeometry($grad, $null, [Windows.Media.Geometry]::Parse($front))
+        $d.DrawGeometry([Windows.Media.Brushes]::White, $null, [Windows.Media.Geometry]::Parse($mark))
+        $d.Pop(); $d.Close()
+        $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap($n, $n, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
+        $bmp.Render($v)
+        $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
+        $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+        $ms = New-Object IO.MemoryStream; $enc.Save($ms)
+        [pscustomobject]@{ Size = $n; Bytes = $ms.ToArray() }
+    }
+    $out = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter($out)
+    $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$pngs.Count)
+    $at = 6 + 16 * $pngs.Count
+    foreach ($p in $pngs) {
+        $w.Write([byte]($p.Size % 256)); $w.Write([byte]($p.Size % 256)); $w.Write([byte]0); $w.Write([byte]0)
+        $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$p.Bytes.Length); $w.Write([uint32]$at)
+        $at += $p.Bytes.Length
+    }
+    foreach ($p in $pngs) { $w.Write($p.Bytes) }
+    [IO.File]::WriteAllBytes($path, $out.ToArray())
+}
+
+$Dir = (Resolve-Path $Dir).Path
+$utf8 = New-Object Text.UTF8Encoding($false)
+$note = '<!-- Provisional. Made by brands/make-assets.ps1; letters: Bricolage Grotesque, SIL OFL 1.1. -->'
+$body = New-Body $letterPath
+[IO.File]::WriteAllText("$Dir\logo.svg", ("$note`n<svg xmlns=`"http://www.w3.org/2000/svg`" viewBox=`"0 0 1024 1024`">`n$body`n</svg>`n" -replace "`r`n", "`n"), $utf8)
+
+# the name beside the logo: the first word in ink (the program swaps #f2f0ec for a dark one on a light theme), the rest in colour
+$first, $rest = $Name -split ' ', 2
+$whole = Move-Outline (Get-Outline $first 640) 1120 592 -Left
+$x = $whole.Bounds.Right + 170
+$second = if ($rest) { Move-Outline (Get-Outline $rest 640) $x 592 -Left }
+$width = [math]::Ceiling($(if ($second) { $second.Bounds.Right } else { $whole.Bounds.Right }) + 20)
+$words = "<path fill=`"#f2f0ec`" d=`"$(Get-PathText $whole)`"/>"
+if ($second) { $words += "`n<path fill=`"$Top`" d=`"$(Get-PathText $second)`"/>" }
+[IO.File]::WriteAllText("$Dir\wordmark.svg", ("$note`n<svg xmlns=`"http://www.w3.org/2000/svg`" viewBox=`"0 0 $width 1024`">`n$body`n$words`n</svg>`n" -replace "`r`n", "`n"), $utf8)
+
+Write-Icon "$Dir\icon.ico" $letterPath
+Write-Icon "$Dir\look.ico" $ring
+Get-ChildItem $Dir | Select-Object Name, Length | Format-Table -AutoSize

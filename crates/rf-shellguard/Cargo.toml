@@ -16,10 +16,12 @@ path = "src/main.rs"
 
 # (build time only: the version resource)
 [build-dependencies]
+rf-brand.workspace = true
 embed-resource = "3"
 
 # Tiny on purpose: std and the windows crate, nothing else (no GPUI, no rf-app, no serde, no logging crate).
 [dependencies]
+rf-brand.workspace = true
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Globalization",

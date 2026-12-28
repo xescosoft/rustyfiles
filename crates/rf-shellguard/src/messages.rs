@@ -13,7 +13,7 @@ pub enum Lang {
     En,
 }
 
-pub const TITLE: &str = "rustyfiles";
+pub const TITLE: &str = rf_brand::NAME;
 
 pub fn body(m: Message, lang: Lang) -> String {
     let value = match lang {

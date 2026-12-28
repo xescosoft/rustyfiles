@@ -105,7 +105,7 @@ fn main() {
                 .replace("0,1,0,0", &commas)
                 .replace("\"0.1.0\"", &format!("\"{ver}\""));
             let copy = out.join(rc);
-            std::fs::write(&copy, text).expect("write .rc");
+            std::fs::write(&copy, rf_brand::resource(&text)).expect("write .rc");
             embed_resource::compile_for(&copy, [bin], embed_resource::NONE).manifest_optional().expect("embed resources");
         }
     }

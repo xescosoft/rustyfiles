@@ -115,7 +115,7 @@ fn restore_now(sys: &mut Sys, rec: &tbmodel::HideRecord, log: &mut dyn FnMut(&st
 fn release_taskbar_autohide(log: &mut dyn FnMut(&str)) {
     let Ok(me) = std::env::current_exe() else { return };
     let Some(dir) = me.parent() else { return };
-    let exe = dir.join("rustyfiles.exe");
+    let exe = dir.join(rf_brand::EXE);
     if !exe.is_file() {
         return;
     }

@@ -17586,7 +17586,7 @@ fn window_title_for(custom_name: Option<&str>, active_folder_title: &str, hide_a
     let label = custom_name.map(str::trim).filter(|n| !n.is_empty()).unwrap_or(active_folder_title);
     // The ending takes taskbar and Alt+Tab space and the icon already says which program it is, so it
     // can be left off entirely (issue 5661).
-    if hide_app_name { label.to_string() } else { format!("{label} - rustyfiles") }
+    if hide_app_name { label.to_string() } else { format!("{label} - {}", rf_brand::NAME) }
 }
 
 #[cfg(test)]

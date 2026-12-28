@@ -107,9 +107,9 @@ fn allowed_within(taskbar: &TaskbarManager, time: Duration) -> anyhow::Result<bo
 /// one's must stay as it is) or cannot be read. One whose program is gone is taken over. `target`: as [`started_by`]; `is_there`:
 /// whether a program is.
 fn link_in(programs: &Path, launcher: &Path, target: &dyn Fn(&Path) -> Option<PathBuf>, is_there: &dyn Fn(&Path) -> bool) -> PathBuf {
-    let link = programs.join("rustyfiles.lnk");
+    let link = programs.join(rf_brand::LINK);
     match target(&link) {
-        Some(other) if !same_path(&other, launcher) && (other.as_os_str().is_empty() || is_there(&other)) => programs.join("rustyfiles (portable).lnk"),
+        Some(other) if !same_path(&other, launcher) && (other.as_os_str().is_empty() || is_there(&other)) => programs.join(rf_brand::LINK_PORTABLE),
         _ => link,
     }
 }
