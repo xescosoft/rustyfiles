@@ -1,7 +1,11 @@
 # El Dock a Windows 11 i Windows 10
 
-Revisió feta llegint el codi (`2a06bdb34`). **No s'ha executat res**: ni el Dock, ni cap prova, ni cap Windows 10. «Funciona» vol dir
-«segons el codi hauria de funcionar».
+Revisió feta llegint el codi (`2a06bdb34`). «Funciona» vol dir «segons el codi hauria de funcionar».
+
+**Provat després** (28-12-2026, Windows 11 build 26300, una pantalla): el Dock s'encén i amaga la barra en menys de 2 s; en apagar-lo
+torna en 1-5 s, i en matar-ne el procés, de seguida. L'ocultació automàtica i l'àrea de treball queden com abans. Inici, calendari i
+centre de control s'obren.
+**Cap prova a Windows 10.** Els problemes 1 i 5 ja estan arreglats al codi, sense veure-ho a Windows 10.
 
 - **Windows 11 24H2 o posterior:** és on l'autor l'ha provat més. Cap obstacle vist al codi.
 - **Windows 10 22H2 (19045):** hi ha camí per a tot i l'autor hi ha arreglat errors d'usuaris. Cal provar-lo abans d'oferir-lo.

@@ -227,10 +227,16 @@ A la configuració, dins de **Dock i escriptori**:
 | Pàgina | Opció | Trieu |
 |---|---|---|
 | Aspecte del Dock | Estil del Dock | **Sempre una sola barra** |
+| Aspecte del Dock | Mida del Dock | Cap al 65 % |
+| Aspecte del Dock | Encongeix el Dock quan una finestra està maximitzada | Desactivat |
+| Aspecte del Dock | Distància de la vora de la pantalla | 0 |
 | Inici i cerca | Disposició de la barra de tasques | **Inici i cerca al mig (com a Windows 11)** |
+| Inici i cerca | Cerca al Dock | **Només la icona** |
 | Aspecte del Dock | Ampliació de les icones | **Desactivat** |
 | Aspecte del Dock | El Dock fa servir el tipus de lletra de Windows | Activat |
 | Aspecte del Dock | Color d'accent a la marca de l'aplicació activa | Activat |
+
+Si Inici es queda a l'esquerra, les aplicacions ocupen massa: feu el Dock més petit o traieu-ne alguna.
 
 Si us agrada tenir l'Inici a l'esquerra, com a Windows 10, trieu **Tot a l'esquerra (com a Windows 10)**.
 
