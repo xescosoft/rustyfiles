@@ -112,11 +112,21 @@ Arxius de programa no fa anar el programa més lent. Configuració, índex i com
 
 Els instal·ladors van a [`installers/`](installers/README.md).
 
+### Marques
+
+El programa pot sortir amb més d'una marca. XescoFiles n'és una.
+
+- Un sol codi a `master`; la marca es tria en compilar. Cap branca per marca.
+- **Cada versió es publica amb totes les marques alhora**, amb el mateix número de versió.
+- Cada marca té nom, icones, instal·lador, carpetes i claus de registre propis, perquè puguin conviure.
+- Totes porten els mateixos crèdits i llicències de l'autor original.
+- El nom o el logo d'un tercer només es fa servir amb el seu permís, i no es puja aquí sense acord.
+
 ### Abans del primer exe
 
 - [ ] Eines: Rust 1.100 o posterior, Visual Studio Build Tools (C++) i `vpk` (Velopack).
 - [x] Nom: XescoFiles.
-- [ ] Logo propi.
+- [ ] Icones pròpies de cada marca.
 - [ ] Script d'Inno Setup 6 per a la modalitat normal.
 - [ ] Desinstal·lar net: en el codi actual, desfer els canvis de Windows depèn de Velopack i només afecta l'usuari que desinstal·la.
 - [ ] Actualitzador: `REPO`, `NIGHTLY_REPO` i l'API de Releases a `crates/rf-app/src/installer.rs`. Si no, la nostra versió es pot substituir per l'oficial.
