@@ -1,3 +1,8 @@
+> [!NOTE]
+> **Unofficial fork.** rustyfiles is made by **Özer Güzel** ([gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles), MIT).
+> This copy is not affiliated with or endorsed by the author. For the official program, use
+> [the author's Releases](https://github.com/gelenmedya/rustyfiles/releases). The text below is the original README. Rules of this fork: [FORK.md](FORK.md).
+
 <p align="center">
   <b>English</b> ·
   <a href="docs/readme/README.zh-CN.md">简体中文</a> ·

@@ -1,0 +1,4 @@
+# Els binaris queden només en local (vegeu README.md)
+/original/*
+/propis/*
+!.gitkeep
