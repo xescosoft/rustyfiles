@@ -26,5 +26,8 @@ Amb 16 GB de memòria, tancar els programes grossos abans d'engegar-la. Hyper-V 
 
 1. L'instal·lador de cada marca: per a tots els usuaris i només per a mi.
 2. Amb **dos comptes** a la màquina: desinstal·lar «per a tots» ha de desfer també els canvis de l'usuari que no ha entrat.
+   **Encara no s'ha pogut comprovar enlloc.** A l'ordinador on ho vam provar (Windows 11 preliminar, 26300) Windows no deixa muntar el
+   registre d'un altre usuari a cap programa: `reg load` també falla (codi 87), fins i tot amb el fitxer del mateix Windows. La prova
+   és `a_signed_out_users_choices_are_undone` (`crates/rf-win/src/fork_setup.rs`), com a administrador.
 3. La llista de [dock-windows.md](dock-windows.md#3-prova-manual-uns-30-minuts-per-pc), començant per com recuperar la barra.
 4. «Activa permanentment»: tancar la sessió, tornar a entrar i mirar que el Dock hi és sense obrir res.
