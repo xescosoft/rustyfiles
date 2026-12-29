@@ -455,7 +455,7 @@ where
 
 pub fn version() -> String {
     static V: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    V.get_or_init(|| manager().map(|m| m.get_current_version_as_string()).unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())).clone()
+    V.get_or_init(|| manager().map(|m| m.get_current_version_as_string()).unwrap_or_else(|| rf_brand::version(env!("CARGO_PKG_VERSION")))).clone()
 }
 
 /// Whether the difference packages between the installed version and the newest one are less to download than the full package.

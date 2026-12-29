@@ -54,6 +54,7 @@ fn main() {
     text("LOOK", &if branded { format!("{id}-directlook") } else { "directlook".into() });
     text("LOOK_RUN", &if branded { format!("{id} DirectLook") } else { "DirectLook".into() });
     out.push_str(&format!("pub const BRANDED: bool = {branded};\n"));
+    out.push_str(&format!("const OURS: u32 = {};\n", if branded { ours(&root) } else { 0 }));
     out.push_str(&format!("pub const UPDATE_REPO: Option<&str> = {:?};\n", (!updates.is_empty()).then_some(updates)));
     let file = |f: &str| -> Option<PathBuf> {
         let p = std::fs::canonicalize(dir.as_ref()?.join(f)).unwrap_or_else(|e| panic!("brand file {f}: {e}"));
@@ -68,6 +69,22 @@ fn main() {
         out.push_str(&format!("pub const {k}: Option<&str> = {:?};\n", file(f).map(|p| plain(&p))));
     }
     std::fs::write(PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("brand.rs"), out).unwrap();
+}
+
+/// Our number of `brands/version.txt`, the fourth. The other three must be the author's in Cargo.toml: after their new version is merged
+/// this stops the build until ours has been set too.
+fn ours(root: &Path) -> u32 {
+    let file = root.join("brands/version.txt");
+    println!("cargo:rerun-if-changed={}", file.display());
+    let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).unwrap_or_default();
+    let base = std::env::var("CARGO_PKG_VERSION").unwrap();
+    let base = base.split(['-', '+']).next().unwrap();
+    line.strip_prefix(base)
+        .and_then(|r| r.strip_prefix('.'))
+        .and_then(|n| n.parse().ok())
+        .filter(|n| (1..=65535).contains(n))
+        .unwrap_or_else(|| panic!("brands/version.txt says `{line}`; the author's version is {base}, so ours is {base}.1 or higher"))
 }
 
 /// A path the resource compiler and `include_str!` both take (no `\\?\`, forward slashes).

@@ -121,6 +121,9 @@ El programa pot sortir amb més d'una marca. Xesco Files n'és una.
 - Un sol codi a `master`; la marca es tria en compilar. Cap branca per marca. Com funciona: [`docs/fork/marques.md`](docs/fork/marques.md).
 - Només es distribueix el que surt de `brands\build.ps1`, mai un `cargo build` directe.
 - **Cada versió es publica amb totes les marques alhora**, amb el mateix número de versió.
+- **Número de versió: quatre xifres, `1.3.5.1`.** Les tres primeres són de l'autor (`Cargo.toml`, no es toquen) i l'última és nostra
+  ([`brands/version.txt`](brands/version.txt)). Puja a cada versió que surt i torna a 1 quan passem a una versió nova de l'autor:
+  1.3.5.1, 1.3.5.2, 1.3.6.1. Mai no surten dos instal·ladors diferents amb el mateix número.
 - Cada marca té nom, icones, instal·lador, carpetes i claus de registre propis, perquè puguin conviure.
 - Totes porten els mateixos crèdits i llicències de l'autor original.
 - El nom o el logo d'un tercer només es fa servir amb el seu permís, i no es puja aquí sense acord.

@@ -69,7 +69,7 @@ fn texts() -> &'static Texts {
 pub(crate) fn rows(p: &Palette) -> Vec<AnyElement> {
     let t = texts();
     let mut v = vec![
-        section(p, t.based),
+        section(p, &format!("{} {}", t.based, env!("CARGO_PKG_VERSION"))),
         link_row(p, "fork-original", L::Heart, t.author, Some(rf_brand::CREDIT_URL.trim_start_matches("https://")), |_, _| open_url(rf_brand::CREDIT_URL)),
         link_row(p, "fork-coffee", L::Coffee, t.coffee, Some(t.coffee_why), |_, _| open_url(crate::installer::DONATE)),
         div().px_1().text_xs().text_color(p.text_secondary).child(format!("{} {}", t.unofficial, t.licence)).into_any_element(),

@@ -23,6 +23,14 @@ Cada carpeta de marca té `brand.txt`, `icon.ico`, `look.ico` (vista prèvia), `
 
 `name` i `id` no poden contenir el nom de l'original: la compilació falla.
 
+## Versió
+
+`brands/version.txt` porta el número sencer, el mateix per a totes les marques (norma a [`FORK.md`](../../FORK.md)). Surt al programa, a les
+propietats dels exe, a l'instal·lador i a la llista de programes de Windows. «Quant a» diu també la versió de l'autor.
+
+En portar una versió nova de l'autor, la compilació de les marques s'atura fins que es canvia aquest fitxer. Els avisos de novetats i el
+magatzem de complements continuen comparant amb la versió de l'autor. Velopack només admet tres números: caldrà donar-li'l d'una altra manera.
+
 ## Compilar
 
 ```powershell

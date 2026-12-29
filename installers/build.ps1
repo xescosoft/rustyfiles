@@ -6,7 +6,9 @@ $root = Split-Path $PSScriptRoot
 $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe" |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 was not found (winget install JRSoftware.InnoSetup)' }
-$version = [regex]::Match((Get-Content "$root\Cargo.toml" -Raw -Encoding UTF8), '(?m)^version = "([^"]+)"').Groups[1].Value
+# ours: the author's three numbers and our fourth
+$version = [regex]::Match((Get-Content "$root\brands\version.txt" -Raw -Encoding UTF8), '(?m)^\d+\.\d+\.\d+\.\d+').Value
+if (-not $version) { throw 'brands\version.txt has no version like 1.3.5.1' }
 $out = "$PSScriptRoot\propis\$version"
 [void](New-Item $out -ItemType Directory -Force)
 foreach ($brand in $Brands) {
@@ -17,6 +19,8 @@ foreach ($brand in $Brands) {
     foreach ($line in Get-Content "$dir\brand.txt" -Encoding UTF8) { if ($line -match '^(\w+)\s*=\s*(.*?)\s*$') { $b[$matches[1]] = $matches[2] } }
     $stage = "$root\target\brands\$($b.id)"
     if (-not (Test-Path "$stage\$($b.id).exe")) { throw "$brand`: build it first (brands\build.ps1 $brand)" }
+    $built = (Get-Item "$stage\$($b.id).exe").VersionInfo.FileVersion
+    if ($built -ne $version) { throw "$brand`: the program is $built and brands\version.txt says $version; build it again" }
     # the texts, with this brand's name, in UTF-8 with the mark Inno Setup tells it by
     $texts = "$root\target\brands\$($b.id)-setup"
     [void](New-Item $texts -ItemType Directory -Force)
