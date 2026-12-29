@@ -46,6 +46,7 @@ mod bench_view;
 mod fast_start;
 mod brand;
 mod fork_about;
+mod fork_run;
 #[cfg(windows)]
 mod fork_setup;
 mod ui_font;
@@ -894,6 +895,7 @@ fn open_main_window_handle(
     // (a window coming up while none is open is a start for the star and coffee strips' count, also when no process started for it)
     if !workspace::any_main_window(cx) {
         installer::count_window_from_none(cx);
+        fork_run::first_window(cx);
     }
     let (bounds, display_id) = match bounds {
         Some(bounds) => (bounds, None),

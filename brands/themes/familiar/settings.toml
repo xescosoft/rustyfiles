@@ -1,5 +1,5 @@
-# The values that bring the window and the Dock nearest to Windows 11. The program does not read this file by itself: these
-# keys are to be merged into the user's settings.toml (or applied by whatever offers the look). Names and values are those of
+# The values that bring the window and the Dock nearest to Windows 11. Our "Familiar look" switch puts them into the
+# user's settings and gives the user's own back (crates/rf-app/src/fork_run.rs). Names and values are those of
 # crates/rf-settings/src/lib.rs.
 #
 # dock_enabled is NOT here: switching the Dock on is the user's choice. The Dock values below take effect if they do.

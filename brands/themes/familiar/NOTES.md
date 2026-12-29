@@ -5,7 +5,7 @@ Tema perquè qui ve de Windows 11 s'hi trobi com a casa.
 | Fitxer | Què és |
 |---|---|
 | `theme.toml` | Carpeta de tema: colors clar i fosc, tipografia i aparença. S'instal·la com a `themes\Familiar\`. |
-| `settings.toml` | Ajustos de finestra i Dock. El programa no el llegeix sol: cal barrejar-lo amb la configuració de l'usuari. No engega el Dock. |
+| `settings.toml` | Ajustos de finestra i Dock. L'aplica l'interruptor «Aspecte familiar» (`crates/rf-app/src/fork_run.rs`), que en apagar-se torna els valors de l'usuari. No engega el Dock. |
 
 ## Origen dels colors
 

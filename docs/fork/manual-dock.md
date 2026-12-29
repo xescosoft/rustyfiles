@@ -33,6 +33,19 @@ Si teniu més d'una pantalla, hi ha un Dock a cadascuna. El temps, la safata, la
 2. Aneu a la configuració, a **Dock i escriptori → Dock**.
 3. Activeu **Usa el Dock de …**.
 
+### Tenir-lo sempre, en lloc de l'Explorador
+
+A la configuració, a la pàgina on el programa ocupa el lloc de l'Explorador, hi ha **Activa permanentment**. També surt com a casella
+la primera vegada que s'obre el programa.
+
+| | Activat | Desactivat |
+|---|---|---|
+| En iniciar Windows | El programa arrenca sol, sense obrir cap finestra | No arrenca |
+| Carpetes i Win+E | S'obren amb el programa | S'obren amb l'Explorador |
+| Dock | Hi és sempre | Si està engegat, només mentre hi ha una finestra del programa oberta |
+
+L'Explorador de Windows continua per sota, sense que el vegeu: Windows el necessita per a la seva configuració i algunes aplicacions.
+
 ### Apagar
 
 La manera més ràpida:
@@ -43,7 +56,7 @@ La manera més ràpida:
 
 També podeu fer clic dret al botó d'Inici del Dock i triar **Configuració de …**.
 
-Tancar la finestra del programa **no** apaga el Dock: és la vostra barra de tasques.
+Amb **Activa permanentment** activat, tancar la finestra del programa **no** apaga el Dock: és la vostra barra de tasques.
 
 > Captura pendent: la pàgina «Dock» de la configuració, amb l'interruptor principal.
 
@@ -222,7 +235,9 @@ Si teniu al davant un programa obert com a administrador, algunes dreceres poden
 
 ## 6. Fer que s'assembli a Windows 11
 
-A la configuració, dins de **Dock i escriptori**:
+La manera ràpida: activeu **Aspecte familiar**, just a sota d'**Activa permanentment**. En desactivar-lo tornen els vostres ajustos.
+
+També ho podeu fer a mà. A la configuració, dins de **Dock i escriptori**:
 
 | Pàgina | Opció | Trieu |
 |---|---|---|

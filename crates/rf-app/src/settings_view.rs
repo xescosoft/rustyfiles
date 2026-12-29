@@ -3023,7 +3023,7 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
 
 /// The mode the switches make now (`None`: none of them, "Custom"), the facts it was read from and the shell switch's guard (`None`:
 /// no guard beside the exe, or the Store's copy, which has no shell mode).
-fn run_mode_now(s: &Settings) -> (Option<crate::run_mode::Mode>, crate::run_mode::Facts, Option<std::path::PathBuf>) {
+pub(crate) fn run_mode_now(s: &Settings) -> (Option<crate::run_mode::Mode>, crate::run_mode::Facts, Option<std::path::PathBuf>) {
     let guard = std::env::current_exe().ok().and_then(|e| rf_win::shell_switch::guard_next_to(&e)).filter(|_| !rf_win::package::is_packaged());
     let facts = crate::run_mode::facts(
         s,
@@ -3081,7 +3081,11 @@ pub(crate) fn run_mode_words_now(s: &Settings, cx: &mut App) -> Option<&'static 
 /// shell switch through its own question.
 fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, guard: Option<std::path::PathBuf>, window: &mut Window, cx: &mut App) {
     let running_as_shell = rf_win::shellhost::mode::detect() == rf_win::shellhost::ShellMode::Shell;
-    let plan = crate::run_mode::plan(to, &now, running_as_shell);
+    apply_run_plan(crate::run_mode::plan(to, &now, running_as_shell), guard, window, cx);
+}
+
+/// The changes of a mode, for [`choose_run_mode`] and our own switch (`fork_run`).
+pub(crate) fn apply_run_plan(plan: crate::run_mode::Plan, guard: Option<std::path::PathBuf>, window: &mut Window, cx: &mut App) {
     let apply = move |cx: &mut App| {
         settings::update(cx, |s| crate::run_mode::apply_settings(s, &plan));
         let (fm, start) = (plan.default_fm, plan.start_with_windows);
@@ -9141,6 +9145,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     } else {
         open_folders
     };
+    out.extend(crate::fork_run::cards(p, s));
     out.extend(vec![run_mode_card(p, s), open_folders, catch_explorer]);
     // (Explorer's own icon on the taskbar starts Explorer itself, which the switches above may not catch: issue 4618)
     #[cfg(windows)]

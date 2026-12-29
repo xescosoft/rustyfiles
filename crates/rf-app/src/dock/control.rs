@@ -431,7 +431,7 @@ pub fn sync_process(s: &Settings) {
             running = wait_until_running(started);
         }
     }
-    match plan(super::parts::host_wanted(s), running) {
+    match plan(super::parts::host_wanted(s) && !crate::fork_run::asleep(), running) {
         // rustyfiles is this session's shell: its guard's host runs the dock. A dock started here would be met by that host, which
         // leaves to it, and the guard would count that as a crash (2026-12-11, after an update had ended the guard).
         Step::Start if shell_session_owns_the_dock() => {
@@ -534,6 +534,9 @@ pub fn start_early(s: &Settings) -> bool {
     }
     if shell_session_owns_the_dock() {
         log::info!("dock: rustyfiles is this session's shell: its guard starts the dock, not the sign-in start");
+        return false;
+    }
+    if crate::fork_run::asleep_at_sign_in(s) {
         return false;
     }
     let _one_at_a_time = BUSY.lock().unwrap_or_else(|p| p.into_inner());

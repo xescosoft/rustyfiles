@@ -996,9 +996,12 @@ fn first_start_question(dialogs: bool, window: &mut gpui::Window, cx: &mut gpui:
     use crate::prompt::{Button, Check, Kind};
     let tick = std::rc::Rc::new(std::cell::Cell::new(dialogs));
     let picked = tick.clone();
+    let ours = crate::fork_run::FirstStart::default();
+    let ours_picked = ours.clone();
     let yes = Button::new(crate::t!("Evet"), Kind::Primary, move |_, window, cx| {
         log::warn!("first start: the user chose rustyfiles as the file manager (Open / Save dialogs: {})", picked.get());
         crate::suggest::open_folders_in_rustyfiles(picked.get(), window, cx);
+        ours_picked.apply(cx);
         Ok(())
     });
     let later = Button::new(crate::t!("Şimdi değil"), Kind::Normal, |_, _, _| Ok(()));
@@ -1007,7 +1010,7 @@ fn first_start_question(dialogs: bool, window: &mut gpui::Window, cx: &mut gpui:
         crate::t!("Klasörler rustyfiles'ta açılsın mı?"),
         Some(first_start_message()),
         Vec::new(),
-        vec![check],
+        std::iter::once(check).chain(ours.checks()).collect(),
         vec![yes, later],
         None,
         window,
