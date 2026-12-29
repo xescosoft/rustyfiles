@@ -13,6 +13,7 @@ El repositori és públic: no posar-hi contrasenyes, claus, dades personals ni i
 - [Instal·lador](installador.md): com es fa i com desfà els canvis en desinstal·lar.
 - [Manual del Dock](manual-dock.md): per a usuaris.
 - [Dock a Windows 11 i 10](dock-windows.md): què funciona a cada un, problemes i llista de proves.
+- [Provar a Windows 10](provar-windows-10.md): màquina virtual pas a pas.
 - [Tema Familiar](../../brands/themes/familiar/NOTES.md): aspecte semblant a Windows 11.
 
 Cada document nou s'afegeix a aquesta llista.
