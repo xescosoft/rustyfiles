@@ -896,6 +896,7 @@ fn open_main_window_handle(
     if !workspace::any_main_window(cx) {
         installer::count_window_from_none(cx);
         fork_run::first_window(cx);
+        fork_run::keep_look(cx);
     }
     let (bounds, display_id) = match bounds {
         Some(bounds) => (bounds, None),

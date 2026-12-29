@@ -686,6 +686,11 @@ pub fn kind_color(cat: crate::icons::Category, dark: bool) -> Hsla {
     h
 }
 
+/// This fork: the open place's row in the sidebar. With the W11 style it is grey, as File Explorer's, while the list's rows are blue.
+pub fn selected_place(p: &Palette) -> Hsla {
+    if crate::settings::w11_look() && !p.dark { gpui::hsla(0., 0., 0., 0.06) } else { p.selection }
+}
+
 /// The fill of a selected file or folder: the palette's quiet one, or the accent colour at the strength chosen in Settings → Files →
 /// Display → "Selected files" (issue 5235). Only the items themselves: the sidebar, menus and tabs keep the quiet fill.
 pub fn selected_item(p: &Palette, cx: &App) -> Hsla {

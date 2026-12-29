@@ -65,6 +65,7 @@ const CHANNEL_KEY: &str = "beta_updates";
 /// carried them), and kept as they are at an import.
 pub const PRIVATE_KEYS: &[&str] = &[
     "before_bundle",
+    "w11_look",
     "search_history",
     "session_tabs",
     "session_panes",
@@ -252,6 +253,7 @@ s.recent_hidden = old.recent_hidden.clone();
                     s.app_icon = old.app_icon.clone();
                     s.theme_folder = old.theme_folder.clone();
                     s.before_bundle = old.before_bundle.clone();
+                    s.w11_look = old.w11_look;
                     s.background_image = old.background_image.clone();
                     s.dock_start_icon = old.dock_start_icon.clone();
                     s.dock_task_manager_program = old.dock_task_manager_program.clone();

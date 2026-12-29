@@ -44,6 +44,7 @@ mod app_menu;
 mod backdrop;
 mod band_backdrop;
 mod snow_strip;
+mod w11_battery;
 mod bin_feed;
 pub(crate) mod cal_feed;
 mod cal_view;

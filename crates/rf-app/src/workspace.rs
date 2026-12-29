@@ -60,6 +60,8 @@ pub(crate) mod filter_strip;
 mod drive_picker;
 
 // the bookmarks bar under the address bar (setting `bookmarks_bar`, issue 694)
+#[path = "fork_search.rs"]
+mod fork_search;
 #[path = "bookmarks_bar.rs"]
 mod bookmarks_bar;
 
@@ -9422,9 +9424,11 @@ impl Workspace {
         let can_up = loc.parent().is_some();
         // The Omnibar shows the search box only while it is being typed in; afterwards the path
         // comes back and a small chip keeps the active query visible (and clearable).
-        let searching = self.search_mode;
+        // (the W11 style: a search field of its own beside the address, as in File Explorer; `fork_search`)
+        let own_box = fork_search::fits(available_width, chrome.compact);
+        let searching = self.search_mode && !own_box;
         let active_query: Option<SharedString> = match &loc {
-            _ if searching => None,
+            _ if self.search_mode => None,
             Location::Search { query, .. } => Some(query.as_str().into()),
             _ => {
                 let text = self.search.read(cx).value();
@@ -9432,7 +9436,9 @@ impl Workspace {
             }
         };
 
-        let suggestions = if self.search_mode { self.render_search_history(p, cx) } else { self.render_suggestions(p, cx) };
+        let suggestions = if searching { self.render_search_history(p, cx) } else { self.render_suggestions(p, cx) };
+        let search_box = own_box.then(|| self.render_search_box(available_width, &loc, active_query.clone(), p, cx));
+        let active_query = active_query.filter(|_| !own_box);
         let field: AnyElement = if searching {
             // (Arabic or Persian typed here: Ctrl+A lit one letter, issue 2015; the rename boxes' way draws the whole selection)
             crate::text_menu::input(&self.search).appearance(false).clear_button(crate::t!("Temizle")).into_any_element()
@@ -9542,7 +9548,7 @@ impl Workspace {
             .child(div().flex_1().min_w_0().overflow_hidden().child(field))
             .children(suggestions)
             .children(chip)
-            .when(!chrome.compact, |d| d.child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.divider)))
+            .when(!chrome.compact && !own_box, |d| d.child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.divider)))
             // (issue 736: while searching, the globe widens the scope to every indexed drive —
             // the scope a search on Home already has; the chip of a live everywhere-search is the same thing)
             .when(searching, |d| {
@@ -9555,16 +9561,19 @@ impl Workspace {
                     cx.notify();
                 }))
             })
-            .when(!chrome.compact, |d| {
+            .when(!chrome.compact && !own_box, |d| {
                 d.child(mode_btn("omni-cmd", L::SquareChevronRight, self.palette.is_some(), t!("Komut paleti  (Ctrl+Shift+P)"), "Ctrl+Shift+P", cx, |this, window, cx| {
                     this.toggle_command_palette(window, cx)
                 }))
             })
-            .when(!chrome.compact || !searching, |d| {
+            .when((!chrome.compact || !searching) && !own_box, |d| {
                 let (tip, keys) = search_button_tip(&loc);
                 d.child(mode_btn("omni-search", L::Search, searching, tip, keys, cx, |this, window, cx| this.enter_search(window, cx)))
             })
-            .on_click(cx.listener(|this, _, window, cx| {
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if own_box {
+                    this.search_mode = false;
+                }
                 if !this.editing_address && !this.search_mode {
                     this.begin_address_edit(window, cx);
                 }
@@ -9594,6 +9603,7 @@ impl Workspace {
             .child(self.nav_button("up", L::ArrowUp, nav_px, can_up, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.up(cx))))
             .child(self.nav_button("refresh", L::RotateCw, nav_px, true, p, cx, |this, _, cx| this.with_tab(cx, |v, cx| v.refresh(cx))))
             .child(omnibar)
+            .children(search_box)
             .child(crate::status_center::render_button(&self.ops, p, cx))
             // Settings as a button of its own (in place of the sidebar's row, when asked for): beside the Status Center, in the row
             // that every page has. On the command bar it was gone wherever the bar is not drawn (Home, the Recycle Bin, Settings
@@ -10943,7 +10953,7 @@ impl Workspace {
                 if metrics { d.text_size(px(12. * text_scale)) } else { d.text_size(px(14. * text_scale)).line_height(px((20. * text_scale).round())) }
             })
             .relative()
-            .when(fluent, |d| d.bg(p.selection).child(theme::selection_pill(p)))
+            .when(fluent, |d| d.bg(theme::selected_place(p)).child(theme::selection_pill(p)))
             .when(kb_ringed, |d| d.child(div().absolute().inset_0().rounded(theme::RADIUS_SM).border_2().border_color(p.accent)))
             // while the row moves (the sidebar scrolls) the scene paints the pill itself: the engine's lens would trail the row
             .when(lens_key.is_some() && crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_SIDEBAR) != crate::glass::LensPhase::Rest, |d| {
@@ -11658,7 +11668,8 @@ impl Workspace {
         // issue 5330, so there the drives stay in their places and the tree comes after everything else)
         let drives_section = shown("drives") && (!self.shows_tree(rail) || rail_peek);
         let drives = if drives_section { drives } else { Vec::new() };
-        let drives_folded = folded("drives");
+        let this_pc = crate::settings::w11_look() && !rail_layout;
+        let drives_folded = folded("drives") && !this_pc;
         // force-stopped USB drives (#3065): greyed rows with a Reconnect button, under the active drives
         let stopped: Vec<crate::stopped_drives::StoppedDrive> =
             if drives_section && !rail && !drives_folded { crate::stopped_drives::list(cx) } else { Vec::new() };
@@ -11706,7 +11717,8 @@ impl Workspace {
         let net_apart = shown("network") && cx.global::<crate::settings::Settings>().sidebar_network_drives_apart;
         let is_net = |d: &rf_win::drives::Drive| net_apart && d.kind == rf_win::drives::DriveKind::Network;
         if drives.iter().any(|d| !is_net(d)) || !drive_places.is_empty() || !stopped.is_empty() {
-            col = col.child(self.sidebar_fold(header(t!("Sürücüler")), t!("Sürücüler"), "drives", drives_folded, rail, p, cx));
+            // (the W11 style: the drives hang from "This PC", as in File Explorer; `fork_search`)
+            col = if this_pc { col.child(self.this_pc_row(&cur, p, cx)) } else { col.child(self.sidebar_fold(header(t!("Sürücüler")), t!("Sürücüler"), "drives", drives_folded, rail, p, cx)) };
         }
         // (a folded section's rows are not made at all; the network drives listed under Network go with that section, not this one)
         let net_folded = folded("network");

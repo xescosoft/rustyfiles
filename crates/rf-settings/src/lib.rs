@@ -2071,6 +2071,10 @@ pub struct Settings {
     pub search_as_you_type: bool,
     /// The Home page is named "This PC" in the sidebar, on its tab and in the address bar (off).
     pub home_as_this_pc: bool,
+    /// This fork: the W11 style is on, and which edition of it is in these settings (0: off; `fork_run`).
+    pub w11_look: u8,
+    /// This fork: over Remote Desktop the windows are plain and still ([`light_session`]).
+    pub remote_light: bool,
     /// The disk usage page's list, as wide as its divider was last dragged.
     pub disk_list_width: f32,
     /// A button on the command bar that measures every folder listed (not shown while `calculate_folder_sizes` is on).
@@ -2500,6 +2504,8 @@ pub struct Settings {
     /// "!" when nearly empty, battery saver's leaf) in it, as Samsung's One UI 7 draws its battery (off): on the small symbol the state
     /// could not be made out.
     pub dock_battery_block: bool,
+    /// This fork: the battery button is a lying battery filled as far as its level, coloured by its state, as Windows 11's (off).
+    pub dock_battery_w11: bool,
     /// The download and upload speed beside the Dock's network symbol, read once a second while the Dock is on screen (off). Asked for
     /// in issue 3720.
     pub dock_network_speed: bool,
@@ -3283,6 +3289,8 @@ impl Default for Settings {
             calculate_folder_sizes: false,
             search_as_you_type: false,
             home_as_this_pc: false,
+            w11_look: 0,
+            remote_light: rf_brand::BRANDED,
             disk_list_width: 430.,
             folder_sizes_button: false,
             preview_folder_size_on_request: false,
@@ -3440,6 +3448,7 @@ impl Default for Settings {
             dock_clock_hide_date: false,
             dock_battery_level: false,
             dock_battery_block: false,
+            dock_battery_w11: false,
             dock_network_speed: false,
             dock_labels: false,
             dock_text_color: String::new(),
@@ -3654,9 +3663,27 @@ pub fn other_task_manager() -> bool {
 /// [`Settings::scrollbar_always`], for the scrollbars' mode (`folder_view::scrollbar_mode`).
 pub static SCROLLBAR_ALWAYS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// This fork: [`Settings::remote_light`] and [`Settings::w11_look`], read where there is no `App` at hand.
+pub static REMOTE_LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static W11_LOOK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The user looks at this session over Remote Desktop and wants it light: no material, no HyperGlass, no motion, each of which sends
+/// the whole window over the network again and again. Asked each time: the same session goes from the desk to the network and back.
+pub fn light_session() -> bool {
+    REMOTE_LIGHT.load(Ordering::Relaxed) && rf_win::sysparams::remote_session()
+}
+
+/// The W11 style is on: File Explorer's search field, rows and navigation pane.
+pub fn w11_look() -> bool {
+    W11_LOOK.load(Ordering::Relaxed)
+}
+
 /// Whether UI animations play (Settings → Appearance → Animations; "System" follows Windows'
 /// Animation effects, read each time: it's one cheap call and may change while we run).
 pub fn animations() -> bool {
+    if light_session() {
+        return false;
+    }
     match ANIM.load(Ordering::Relaxed) {
         x if x == AnimPref::On as u8 => true,
         x if x == AnimPref::Off as u8 => false,
@@ -3727,7 +3754,7 @@ pub fn command_bar_height() -> u8 {
 }
 
 pub fn solid_backdrop() -> bool {
-    SOLID.load(Ordering::Relaxed) || (!materials_available() && !MAIN_ONLY.load(Ordering::Relaxed))
+    light_session() || SOLID.load(Ordering::Relaxed) || (!materials_available() && !MAIN_ONLY.load(Ordering::Relaxed))
 }
 
 /// The materials a Windows without Windows 11's materials (Windows 10) still gives the MAIN window: Acrylic, as the old blur behind
@@ -3743,7 +3770,7 @@ pub fn main_window_only(b: BackdropPref) -> bool {
 /// `RUSTYFILES_NO_BACKDROP=1` answers "no" on any Windows, to look at that state on a developer's PC. Read once.
 pub fn materials_available() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *V.get_or_init(|| std::env::var_os("RUSTYFILES_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops())
+    *V.get_or_init(|| std::env::var_os("RUSTYFILES_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops()) && !light_session()
 }
 
 /// Whether rustyfiles's own HyperGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
@@ -3767,7 +3794,7 @@ static GLASS_NO_DEVICE: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 /// Whether HyperGlass can be drawn now (see [`GLASS_CPU_RENDERER`]). Never on a Windows 10 before 2004, where the glass would show
 /// its own window, black, instead of what is behind it.
 pub fn glass_gpu() -> bool {
-    rf_win::osver::captures_leave_windows_out() && !GLASS_CPU_RENDERER.load(Ordering::Relaxed) && !GLASS_NO_DEVICE.load(Ordering::Relaxed)
+    !light_session() && rf_win::osver::captures_leave_windows_out() && !GLASS_CPU_RENDERER.load(Ordering::Relaxed) && !GLASS_NO_DEVICE.load(Ordering::Relaxed)
 }
 
 /// The interface is drawn by the CPU (the renderer setting).
@@ -4059,6 +4086,9 @@ impl Settings {
     /// The material the windows really have: the chosen one, or "Solid" on a Windows without materials. The setting itself is left
     /// as it is (the same file may be read on a Windows 11 later).
     pub fn backdrop_in_use(&self) -> BackdropPref {
+        if light_session() {
+            return BackdropPref::Solid;
+        }
         // (HyperGlass needs the graphics card: without it the windows take Acrylic, see `glass_gpu`)
         let chosen = if self.backdrop == BackdropPref::Glass && !glass_gpu() { BackdropPref::Acrylic } else { self.backdrop };
         if materials_available() || main_window_only(chosen) { chosen } else { BackdropPref::Solid }

@@ -3692,7 +3692,7 @@ impl FolderView {
                     .text_size(list_text)
                     .relative()
                     .when(hand_cursor(cx.global::<crate::settings::Settings>().single_click, is_dir), |d| d.cursor_pointer())
-                    .when(selected, |d| d.bg(theme::selected_item(&p, cx)).child(theme::selection_pill(&p)))
+                    .when(selected, |d| d.bg(theme::selected_item(&p, cx)).when(!crate::settings::w11_look(), |d| d.child(theme::selection_pill(&p))))
                     // Settings → "Alternating row colors", as in Details
                     .when(!selected && alternating && vi % 2 == 1, |d| d.bg(p.stripe()))
                     // the "Recent changes heatmap" (Sort and group menu), as in Details
@@ -12348,7 +12348,7 @@ impl FolderView {
                 .text_size(list_text)
                 .relative()
                 .when(!names_only && hand, |d| d.cursor_pointer())
-                .when(selected, |d| d.bg(theme::selected_item(&p, cx)).child(theme::selection_pill_joined(&p, sel_above, sel_below)))
+                .when(selected, |d| d.bg(theme::selected_item(&p, cx)).when(!crate::settings::w11_look(), |d| d.child(theme::selection_pill_joined(&p, sel_above, sel_below))))
                 // Settings → "Alternating row colors": by the visible index, which counts the rows as they are drawn (folded groups'
                 // rows are not in it), so the shading does not move when the list scrolls
                 // (any hovered row takes the stripe's hover: the plain hover was the stripe's own shade, a hovered plain row looked
@@ -12536,6 +12536,8 @@ impl FolderView {
                     if show_size {
                     let cell = div().w(px(cw[3])).flex_shrink_0().px_2().flex().justify_end().whitespace_nowrap().overflow_hidden();
                     let cell = match calc_link {
+                        // (File Explorer leaves a folder's size empty)
+                        Some(_) if crate::settings::w11_look() => cell,
                         // "Boyutu hesapla": measures just this folder (doesn't select the row)
                         Some(dir) => cell.child(
                             div()

@@ -1,8 +1,8 @@
-//! Two switches of our brands, on the page where the program takes File Explorer's place and in the first start's question. The parts
+//! The switches of our brands, on the page where the program takes File Explorer's place and in the first start's question. The parts
 //! they turn are the original's own (`run_mode`, the theme folders); only the choosing is ours:
 //! * "always on": the program starts with Windows, opens folders and Win+E, and its Dock stands in for the taskbar. Off, folders are
 //!   Explorer's again and a Dock that is switched on is there only while a window of the program is open;
-//! * the Familiar look (`brands/themes/familiar`), close to Windows 11.
+//! * the W11 style (`brands/themes/w11`), close to Windows 11, and light windows over Remote Desktop.
 //!
 //! Explorer's process stays underneath either way: Windows' own Settings, dialogs and Store apps need it.
 
@@ -25,6 +25,10 @@ struct Texts {
     look: &'static str,
     look_why: &'static str,
     look_ask: &'static str,
+    remote: &'static str,
+    remote_why: &'static str,
+    battery: &'static str,
+    battery_why: &'static str,
 }
 
 const CA: Texts = Texts {
@@ -32,9 +36,13 @@ const CA: Texts = Texts {
     always_on: "S'obre amb Windows i fa la feina de l'Explorador: carpetes, Win+E i barra de tasques. L'Explorador queda per sota, sense que es vegi, perquè Windows el necessita.",
     always_off: "Ara les carpetes són de l'Explorador, i el Dock, si està activat, només hi és mentre el programa està obert. Activa-ho perquè s'obri amb Windows i ocupi el lloc de l'Explorador.",
     always_ask: "Activa permanentment, amb barra de tasques pròpia",
-    look: "Aspecte familiar",
-    look_why: "Colors, mides i Dock semblants a Windows 11. En desactivar-ho tornen els teus ajustos.",
-    look_ask: "Aspecte familiar, semblant a Windows 11",
+    look: "Estil W11",
+    look_why: "Colors, lateral, cerca, mides i Dock com els de Windows 11. En desactivar-ho tornen els teus ajustos.",
+    look_ask: "Estil W11, semblant a Windows 11",
+    remote: "Lleuger per Escriptori remot",
+    remote_why: "Sense transparències ni animacions mentre la sessió és remota.",
+    battery: "Bateria com la de Windows 11",
+    battery_why: "S'omple segons la càrrega: verda si carrega, groga si en queda poca o estalvia, vermella si s'acaba. Només en ordinadors amb bateria.",
 };
 
 const ES: Texts = Texts {
@@ -42,9 +50,13 @@ const ES: Texts = Texts {
     always_on: "Se abre con Windows y hace el trabajo del Explorador: carpetas, Win+E y barra de tareas. El Explorador queda por debajo, sin verse, porque Windows lo necesita.",
     always_off: "Ahora las carpetas son del Explorador, y el Dock, si está activado, solo está mientras el programa está abierto. Actívalo para que se abra con Windows y ocupe el lugar del Explorador.",
     always_ask: "Activar permanentemente, con barra de tareas propia",
-    look: "Aspecto familiar",
-    look_why: "Colores, tamaños y Dock parecidos a Windows 11. Al desactivarlo vuelven tus ajustes.",
-    look_ask: "Aspecto familiar, parecido a Windows 11",
+    look: "Estilo W11",
+    look_why: "Colores, lateral, búsqueda, tamaños y Dock como los de Windows 11. Al desactivarlo vuelven tus ajustes.",
+    look_ask: "Estilo W11, parecido a Windows 11",
+    remote: "Ligero por Escritorio remoto",
+    remote_why: "Sin transparencias ni animaciones mientras la sesión es remota.",
+    battery: "Batería como la de Windows 11",
+    battery_why: "Se llena según la carga: verde si carga, amarilla si queda poca o ahorra, roja si se acaba. Solo en ordenadores con batería.",
 };
 
 const EN: Texts = Texts {
@@ -52,9 +64,13 @@ const EN: Texts = Texts {
     always_on: "Starts with Windows and does File Explorer's work: folders, Win+E and the taskbar. File Explorer stays underneath, out of sight, because Windows needs it.",
     always_off: "Folders are File Explorer's now, and the Dock, if it is on, is there only while the program is open. Turn this on to start with Windows and take File Explorer's place.",
     always_ask: "Always on, with its own taskbar",
-    look: "Familiar look",
-    look_why: "Colours, sizes and Dock close to Windows 11. Turning it off brings your settings back.",
-    look_ask: "Familiar look, close to Windows 11",
+    look: "W11 style",
+    look_why: "Colours, sidebar, search, sizes and Dock like Windows 11's. Turning it off brings your settings back.",
+    look_ask: "W11 style, close to Windows 11",
+    remote: "Light over Remote Desktop",
+    remote_why: "No transparency or animations while the session is remote.",
+    battery: "Battery like Windows 11's",
+    battery_why: "Filled as far as its charge: green while charging, yellow when low or saving, red when nearly empty. Only on computers with a battery.",
 };
 
 fn texts() -> &'static Texts {
@@ -140,11 +156,17 @@ fn add_dock_and_start(cx: &mut App) {
     });
 }
 
-// ---------------------------------------------------------------- the Familiar look
+// ---------------------------------------------------------------- the W11 style
 
-const LOOK: &str = "Familiar";
-const LOOK_THEME: &str = include_str!("../../../brands/themes/familiar/theme.toml");
-const LOOK_SETTINGS: &str = include_str!("../../../brands/themes/familiar/settings.toml");
+/// The theme folder's name. The look's first edition had the other one.
+const LOOK: &str = "W11";
+const LOOK_1: &str = "Familiar";
+/// Raised whenever `settings.toml` or the theme changes: who has the look on gets it with the next start.
+const EDITION: u8 = 2;
+/// The Start button's picture, in the theme's folder.
+const START: &str = "start.svg";
+const LOOK_THEME: &str = include_str!("../../../brands/themes/w11/theme.toml");
+const LOOK_SETTINGS: &str = include_str!("../../../brands/themes/w11/settings.toml");
 /// The user's own values of what the look changes, in the settings folder while it is on.
 const BEFORE: &str = "familiar-before.toml";
 /// Set, and given back, by the theme folder itself (its `[appearance]`, `theme_bundle`).
@@ -170,25 +192,46 @@ fn values_of(s: &Settings, keys: &toml::Table) -> toml::Table {
     t
 }
 
+/// The user's own values, to be given back when the look goes. Those kept at an earlier start of the look win: what the settings hold
+/// now is the look's (the program was updated to a newer edition, or another theme was picked meanwhile, which used to lose them).
+fn own_values(now: toml::Table, kept: Option<toml::Table>) -> toml::Table {
+    let mut own = now;
+    own.extend(kept.unwrap_or_default());
+    own
+}
+
 fn set_look(on: bool, cx: &mut App) {
     let (Some(themes), Some(before)) = (crate::themes::dir(), settings::app_dir().map(|d| d.join(BEFORE))) else { return };
-    let look = look_values();
-    let mut own = values_of(cx.global::<Settings>(), &look);
-    own.insert("theme_folder".into(), cx.global::<Settings>().theme_folder.clone().into());
+    let s = cx.global::<Settings>();
+    let mut look = look_values();
+    if on && rf_brand::SMALL_LOGO.is_some() {
+        // the brand's own picture on the Start button: the original's four squares are too near Windows' logo
+        look.insert("dock_start_icon".into(), themes.join(LOOK).join(START).to_string_lossy().into_owned().into());
+    }
+    let theme_now = s.theme_folder.clone();
+    let mut own = values_of(s, &look);
+    own.insert("theme_folder".into(), theme_now.clone().into());
     cx.spawn(async move |cx| {
         let values = cx
             .background_executor()
             .spawn(async move {
+                let kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str::<toml::Table>(&t).ok());
                 if on {
                     let folder = themes.join(LOOK);
                     std::fs::create_dir_all(&folder)?;
                     std::fs::write(folder.join("theme.toml"), LOOK_THEME)?;
-                    std::fs::write(&before, toml::to_string(&own).unwrap_or_default())?;
+                    if let Some(logo) = rf_brand::SMALL_LOGO {
+                        std::fs::write(folder.join(START), logo)?;
+                    }
+                    std::fs::write(&before, toml::to_string(&own_values(own, kept)).unwrap_or_default())?;
+                    // the folder of the first edition, if it holds nothing but what we put there
+                    let old = themes.join(LOOK_1);
+                    let _ = std::fs::remove_file(old.join("theme.toml"));
+                    let _ = std::fs::remove_dir(old);
                     return Ok(look);
                 }
-                // (without the file, the defaults: the look is not left half on)
-                let kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str(&t).ok());
                 let _ = std::fs::remove_file(&before);
+                // (without the file, the defaults: the look is not left half on)
                 Ok::<_, std::io::Error>(kept.unwrap_or_else(|| values_of(&Settings::default(), &look)))
             })
             .await;
@@ -196,6 +239,8 @@ fn set_look(on: bool, cx: &mut App) {
             Ok(mut values) => {
                 let theme = match values.remove("theme_folder") {
                     _ if on => LOOK.to_string(),
+                    // (another theme picked while the look was on is the user's choice: it stays)
+                    _ if !is_look(&theme_now) => theme_now,
                     Some(toml::Value::String(theme)) => theme,
                     _ => String::new(),
                 };
@@ -203,16 +248,75 @@ fn set_look(on: bool, cx: &mut App) {
                     if let Some(new) = with(s, &values) {
                         *s = new;
                     }
+                    s.w11_look = if on { EDITION } else { 0 };
                 });
                 crate::theme_bundle::select(theme, cx);
             }
-            Err(e) => log::warn!("the Familiar look could not be written: {e}"),
+            Err(e) => log::warn!("the W11 style could not be written: {e}"),
         });
     })
     .detach();
 }
 
+fn is_look(theme: &str) -> bool {
+    theme == LOOK || theme == LOOK_1
+}
+
+/// The look is on. Its first edition, "Familiar", had no mark in the settings but its theme.
+fn look_on(s: &Settings) -> bool {
+    s.w11_look != 0 || s.theme_folder == LOOK_1
+}
+
+/// With the first window: a look put on by an earlier version of the program gets what is new in it; and from here on the session is
+/// watched for Remote Desktop.
+pub(crate) fn keep_look(cx: &mut App) {
+    static ONCE: AtomicBool = AtomicBool::new(false);
+    if !rf_brand::BRANDED || !decides() || ONCE.swap(true, Relaxed) {
+        return;
+    }
+    let s = cx.global::<Settings>();
+    if look_on(s) && s.w11_look < EDITION {
+        set_look(true, cx);
+    }
+    watch_session(cx);
+}
+
+/// The light windows of Remote Desktop come and go with the connection: Windows moves the same session from the desk to the network.
+fn watch_session(cx: &mut App) {
+    cx.spawn(async move |cx| {
+        let mut was = settings::light_session();
+        loop {
+            cx.background_executor().timer(std::time::Duration::from_secs(3)).await;
+            let now = settings::light_session();
+            if now != was {
+                was = now;
+                let _ = cx.update(session_changed);
+            }
+        }
+    })
+    .detach();
+}
+
+fn session_changed(cx: &mut App) {
+    settings::follow_system_motion(cx);
+    settings::apply_window_theme(cx);
+    cx.refresh_windows();
+}
+
 // ---------------------------------------------------------------- where they are shown
+
+/// The battery's switch on the Dock's tray page (`dock_battery_w11`). One drawing at a time: the block would hide this one.
+pub(crate) fn battery_card(p: &Palette, s: &Settings) -> AnyElement {
+    let t = texts();
+    let on = s.dock_battery_w11 && !s.dock_battery_block;
+    let flip = move |_: &mut Window, cx: &mut App| {
+        settings::update(cx, |s| {
+            s.dock_battery_w11 = !on;
+            s.dock_battery_block &= on;
+        });
+    };
+    card(p, L::BatteryLow, t.battery, Some(t.battery_why), switch("fork-battery", p, on, flip))
+}
 
 /// The cards on top of the "Replace File Explorer" page.
 pub(crate) fn cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
@@ -222,7 +326,7 @@ pub(crate) fn cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
     let t = texts();
     let (mode, facts, _) = run_mode_now(s);
     let on = is_always(mode, facts.start_with_windows);
-    let look = s.theme_folder == LOOK;
+    let look = look_on(s);
     let mut v = Vec::new();
     // (a portable copy that can go away may not open folders, `run_mode::can_choose`)
     if on || crate::run_mode::can_choose(Mode::WithDock, &facts, rf_win::portable::can_go_away()) {
@@ -230,6 +334,12 @@ pub(crate) fn cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
         v.push(card(p, L::Power, t.always, Some(line), switch("fork-always", p, on, move |window, cx| set_always(!on, window, cx))));
     }
     v.push(card(p, L::Palette, t.look, Some(t.look_why), switch("fork-look", p, look, move |_, cx| set_look(!look, cx))));
+    let light = s.remote_light;
+    let flip = move |_: &mut Window, cx: &mut App| {
+        settings::update(cx, |s| s.remote_light = !light);
+        session_changed(cx);
+    };
+    v.push(card(p, L::Monitor, t.remote, Some(t.remote_why), switch("fork-remote", p, light, flip)));
     v
 }
 
@@ -284,6 +394,20 @@ mod tests {
     fn the_look_is_a_theme_with_both_palettes() {
         assert!(crate::themes::parse(LOOK_THEME).unwrap().has_both_palettes());
         assert!(crate::themes_market::valid_id(LOOK));
+    }
+
+    /// What the user had before the first edition comes back after an update, also what only the newer edition changes.
+    #[test]
+    fn the_users_own_values_outlive_an_update_and_another_theme() {
+        let first: toml::Table = toml::from_str("dock_icon_gap = 7\ntheme_folder = \"\"").unwrap();
+        let now: toml::Table = toml::from_str("dock_icon_gap = 18\nthis_pc_opens_home = true\ntheme_folder = \"Familiar\"").unwrap();
+        let own = own_values(now.clone(), Some(first));
+        assert_eq!(own["dock_icon_gap"].as_integer(), Some(7));
+        assert_eq!(own["this_pc_opens_home"].as_bool(), Some(true));
+        assert_eq!(own["theme_folder"].as_str(), Some(""));
+        assert_eq!(own_values(now.clone(), None), now);
+        assert!(look_on(&Settings { theme_folder: LOOK_1.into(), ..Default::default() }) && !look_on(&Settings::default()));
+        assert!(look_on(&Settings { w11_look: EDITION, theme_folder: "Other".into(), ..Default::default() }));
     }
 
     #[test]

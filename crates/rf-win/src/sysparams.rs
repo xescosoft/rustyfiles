@@ -17,6 +17,13 @@ pub fn client_area_animation() -> bool {
     on != 0
 }
 
+/// Whether this session is seen over Remote Desktop now. `RUSTYFILES_REMOTE=1` answers yes on any PC, to look at that state.
+pub fn remote_session() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_REMOTESESSION};
+    static FORCED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FORCED.get_or_init(|| std::env::var_os("RUSTYFILES_REMOTE").is_some_and(|v| v == "1")) || unsafe { GetSystemMetrics(SM_REMOTESESSION) } != 0
+}
+
 /// Windows' "Snap To" (Mouse settings → Pointer Options: "Automatically move pointer to the default button in a dialog box"). False
 /// when it can't be read (the Windows default).
 pub fn snap_to_default_button() -> bool {

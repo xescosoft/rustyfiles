@@ -257,6 +257,8 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("file_type_colors", Some(AppearanceTheme), Top),
     p("theme_empty_folder_icon", Some(AppearanceTheme), Top),
     p("before_bundle", Some(AppearanceTheme), State),
+    p("w11_look", Some(AppearanceTheme), State),
+    p("remote_light", Some(AppearanceTheme), State),
     // 1.2 appearance/glass
     p("backdrop", Some(AppearanceGlass), Top),
     p("solid_cleartype", Some(AppearanceGlass), Child),
@@ -502,6 +504,7 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("dock_own_notifications", Some(DockTray), Top),
     p("dock_battery_level", Some(DockTray), Top),
     p("dock_battery_block", Some(DockTray), Child),
+    p("dock_battery_w11", Some(DockTray), Child),
     p("dock_network_speed", Some(DockTray), Top),
     p("dock_language_hint", Some(DockTray), Top),
     // 1.3 dock/alttab

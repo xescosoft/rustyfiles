@@ -988,7 +988,9 @@ fn battery_button(cx: &App, pal: Palette, k: f32) -> gpui::AnyElement {
             .child(battery_level_block(&super::cc_model::battery_block(&snap), pal, k))
             .into_any_element();
     }
-    let Some(snap) = snap.filter(|_| level) else { return icon_button("dock-battery", icon, pal, k).into_any_element() };
+    // (this fork: Windows 11's battery, alone or over the percentage; `w11_battery`)
+    let w11 = cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_battery_w11);
+    let Some(snap) = snap.filter(|s| level || w11 && s.present) else { return icon_button("dock-battery", icon, pal, k).into_any_element() };
     let color: gpui::Hsla = match super::cc_model::battery_tone(&snap) {
         super::cc_model::BatteryTone::Plain => pal.text().hsla(),
         super::cc_model::BatteryTone::Charging => gpui::rgb(0x3fb950).into(),
@@ -1007,8 +1009,8 @@ fn battery_button(cx: &App, pal: Palette, k: f32) -> gpui::AnyElement {
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .active(move |s| s.bg(pressed))
-        .child(Icon::new(icon).size(px(14. * k)).text_color(color));
-    if let Some(p) = snap.percent {
+        .child(if w11 { super::w11_battery::symbol(&snap, pal.text().hsla(), pal.mix, k, filled_bolt) } else { Icon::new(icon).size(px(14. * k)).text_color(color).into_any_element() });
+    if let Some(p) = snap.percent.filter(|_| level) {
         b = b.child(
             div().text_size(px(9. * k)).line_height(px(10. * k)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(color).child(SharedString::from(format!("{p}%"))),
         );

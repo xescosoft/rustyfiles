@@ -1,5 +1,5 @@
-# Familiar: a look for people used to Windows 11. Format: docs/themes.md.
-# Install: copy this folder into the themes folder as "Familiar" and pick it in Settings > Appearance > Theme folder.
+# W11: a look for people used to Windows 11. Format: docs/themes.md.
+# Install: copy this folder into the themes folder as "W11" and pick it in Settings > Appearance > Theme folder.
 #
 # Where the colours come from:
 #   (W) Microsoft's WinUI theme resources (Common_themeresources_any.xaml, microsoft-ui-xaml, MIT). Their #AARRGGBB
