@@ -4916,7 +4916,11 @@ fn selection_fade_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
 }
 
 fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
-    let mut v: Vec<(AppearanceGroup, AnyElement)> = vec![
+    let mut v: Vec<(AppearanceGroup, AnyElement)> = Vec::new();
+    if rf_brand::BRANDED {
+        v.push((ag(AppearanceGroup::Theme), crate::fork_run::look_card(p, s)));
+    }
+    v.extend([
         // (four cards with a window in each look, design 4.7, M27: the list said the names only; Black is a released choice, F2)
         (ag(AppearanceGroup::Theme), shell(p)
             .child(card_body(p, L::SunMoon, t!("Tema").into(), None, None))
@@ -5316,7 +5320,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             Some(t!("Ayrıntılar ve Izgara listelerinin sağında; sürükleyin ya da bir yere tıklayıp oraya atlayın.")),
             sw("scrollbar", p, s.show_scrollbar, |s, v| s.show_scrollbar = v),
         )),
-    ];
+    ]);
     if s.show_scrollbar {
         // (right under the scrollbar's own card)
         v.push((ag(AppearanceGroup::Window), card(

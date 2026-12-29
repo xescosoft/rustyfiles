@@ -8,6 +8,9 @@ Tema perquè qui ve de Windows 11 s'hi trobi com a casa.
 | `settings.toml` | Ajustos de finestra i Dock. L'aplica l'interruptor «Estil W11» (`crates/rf-app/src/fork_run.rs`), que en apagar-se torna els valors de l'usuari. No engega el Dock. |
 | `crates/rf-app/src/fork_search.rs` | Camp de cerca i «Aquest equip». |
 
+S'activa des de tres llocs: el menú de la cantonada de la finestra, **Aparença › Tema** i **Xesco Files i Windows**. En una instal·lació nova
+ve apagat i es veu l'aspecte del programa original.
+
 Va dins del programa, i per tant de l'instal·lador de cada marca. La primera edició es deia «Familiar»; qui la tenia activada passa a
 aquesta en obrir el programa. **Si es canvia `theme.toml` o `settings.toml`, cal pujar `EDITION` a `fork_run.rs`**: si no, qui ja té
 l'estil activat no rep els canvis.

@@ -6574,6 +6574,9 @@ impl Workspace {
                 items.push(Item::action(label, MenuIcon::Lucide(icon), move |_, cx| preview_dock::set_preview_position(cx, pos)).checked(preview_pos == pos));
             }
         }
+        if self.picker.is_none() {
+            items.extend(crate::fork_run::look_item(cx));
+        }
         let pos = point(px(6.), theme::titlebar_h());
         crate::fluent_menu::show_context(
             Menu {

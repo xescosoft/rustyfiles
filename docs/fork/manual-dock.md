@@ -235,7 +235,7 @@ Si teniu al davant un programa obert com a administrador, algunes dreceres poden
 
 ## 6. Fer que s'assembli a Windows 11
 
-La manera ràpida: activeu **Estil W11**, just a sota d'**Activa permanentment**. En desactivar-lo tornen els vostres ajustos.
+La manera ràpida: premeu el botó de dalt a l'esquerra de la finestra i trieu **Estil W11**. També és a **Aparença**, i a sota d'**Activa permanentment**. En desactivar-lo tornen els vostres ajustos.
 
 També ho podeu fer a mà. A la configuració, dins de **Dock i escriptori**:
 

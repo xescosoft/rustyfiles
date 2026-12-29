@@ -318,6 +318,19 @@ pub(crate) fn battery_card(p: &Palette, s: &Settings) -> AnyElement {
     card(p, L::BatteryLow, t.battery, Some(t.battery_why), switch("fork-battery", p, on, flip))
 }
 
+/// The W11 style's switch: here, and first on the page of the themes, where people look for it.
+pub(crate) fn look_card(p: &Palette, s: &Settings) -> AnyElement {
+    let (t, on) = (texts(), look_on(s));
+    card(p, L::Palette, t.look, Some(t.look_why), switch("fork-look", p, on, move |_, cx| set_look(!on, cx)))
+}
+
+/// The same in the menu of the window's corner, two clicks from any folder.
+pub(crate) fn look_item(cx: &App) -> Option<crate::fluent_menu::Item> {
+    use crate::fluent_menu::{Item, MenuIcon};
+    let on = look_on(cx.global::<Settings>());
+    rf_brand::BRANDED.then(|| Item::action(texts().look, MenuIcon::Lucide(L::Palette), move |_, cx| set_look(!on, cx)).checked(on))
+}
+
 /// The cards on top of the "Replace File Explorer" page.
 pub(crate) fn cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
     if !rf_brand::BRANDED {
@@ -326,14 +339,13 @@ pub(crate) fn cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
     let t = texts();
     let (mode, facts, _) = run_mode_now(s);
     let on = is_always(mode, facts.start_with_windows);
-    let look = look_on(s);
     let mut v = Vec::new();
     // (a portable copy that can go away may not open folders, `run_mode::can_choose`)
     if on || crate::run_mode::can_choose(Mode::WithDock, &facts, rf_win::portable::can_go_away()) {
         let line = if on { t.always_on } else { t.always_off };
         v.push(card(p, L::Power, t.always, Some(line), switch("fork-always", p, on, move |window, cx| set_always(!on, window, cx))));
     }
-    v.push(card(p, L::Palette, t.look, Some(t.look_why), switch("fork-look", p, look, move |_, cx| set_look(!look, cx))));
+    v.push(look_card(p, s));
     let light = s.remote_light;
     let flip = move |_: &mut Window, cx: &mut App| {
         settings::update(cx, |s| s.remote_light = !light);
