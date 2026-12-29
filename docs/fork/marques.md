@@ -51,8 +51,13 @@ els seus tests continuïn servint: és només per desenvolupar.
 
 ## Icones
 
-Les actuals són **provisionals**, fetes amb `brands\make-assets.ps1`. No fan servir res del logo original; les lletres són
-Bricolage Grotesque (OFL 1.1), que ja ve amb el programa.
+Les fa `brands\make-assets.ps1`: una carpeta amb el símbol de l'empresa en blanc (`mark.svg` a la carpeta de la marca) o, si no
+n'hi ha, la inicial. No fan servir res del logo original; el nom està escrit en Bricolage Grotesque (OFL 1.1), que ja ve amb el
+programa. La vista prèvia porta una lupa.
+
+Els símbols són marques de cada empresa: la llicència MIT del codi **no** els cobreix.
+
+Cada marca porta el color de la seva empresa. Xesco Files: el blau de Xescosoft, `#003366`, amb `#5c7c9d` al darrere de la carpeta.
 
 ## Després de portar canvis de l'autor
 

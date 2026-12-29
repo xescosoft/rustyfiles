@@ -104,8 +104,10 @@ L'instal·lador normal:
 
 - Pregunta per a qui s'instal·la, carpeta i icona a l'escriptori. Si ja hi és, actualitza a la mateixa carpeta.
 - Mostra la llicència MIT i els crèdits de l'autor original.
-- Editor: Xescosoft, perquè la versió modificada la fem nosaltres. No porta el logo de Xescosoft.
-- No toca el gestor de fitxers per defecte: és un ajust de cada usuari i es tria dins del programa.
+- Editor: Xescosoft, perquè la versió modificada la fem nosaltres. L'assistent no porta el logo de Xescosoft; la icona
+  de Xesco Files sí que en porta el símbol.
+- No toca el gestor de fitxers per defecte: és un ajust de cada usuari i es tria dins del programa («Activa permanentment», també
+  com a casella sense marcar el primer cop).
 - Les dues modalitats s'han de detectar entre elles, per no quedar instal·lades alhora sense voler.
 
 Arxius de programa no fa anar el programa més lent. Configuració, índex i complements van a les carpetes de cada usuari.
@@ -127,7 +129,7 @@ El programa pot sortir amb més d'una marca. Xesco Files n'és una.
 
 - [ ] Eines: Rust 1.100 o posterior, Visual Studio Build Tools (C++) i `vpk` (Velopack).
 - [x] Nom visible: Xesco Files, separat. Junt (`XescoFiles`) només en noms tècnics: exe, carpetes i registre.
-- [ ] Icones pròpies de cada marca.
+- [x] Icones pròpies de cada marca.
 - [x] Script d'Inno Setup 6 per a la modalitat normal: [`docs/fork/installador.md`](docs/fork/installador.md).
 - [ ] Desinstal·lar net: en el codi actual, desfer els canvis de Windows depèn de Velopack i només afecta l'usuari que desinstal·la.
 - [x] Actualitzador de l'autor apagat. Per tenir-ne un de nostre: clau `updates` de la marca.
