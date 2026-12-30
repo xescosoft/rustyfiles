@@ -34,6 +34,8 @@ struct Texts {
     familiar_why: &'static str,
     dock: &'static str,
     dock_why: &'static str,
+    joined: &'static str,
+    joined_why: &'static str,
     look_ask: &'static str,
     bar: &'static str,
     bar_why: &'static str,
@@ -62,6 +64,8 @@ const CA: Texts = Texts {
     look_ask: "Estil W11 i Dock com el de Windows 11",
     bar: "Color de la barra",
     bar_why: "El de la barra del Dock quan segueix els colors del tema. Per defecte, el del tema.",
+    joined: "Inici i Cerca junts amb les aplicacions",
+    joined_why: "Són dues icones més de la fila: mateixa mida i mateixes animacions, centrades o a l'esquerra com la resta. Desactivat, van a part. Val per a tots els estils.",
     remote: "Lleuger per Escriptori remot",
     remote_why: "Sense transparències ni animacions mentre la sessió és remota.",
     battery: "Bateria com la de Windows 11",
@@ -87,6 +91,8 @@ const ES: Texts = Texts {
     look_ask: "Estilo W11 y Dock como el de Windows 11",
     bar: "Color de la barra",
     bar_why: "El de la barra del Dock cuando sigue los colores del tema. Por defecto, el del tema.",
+    joined: "Inicio y Búsqueda junto a las aplicaciones",
+    joined_why: "Son dos iconos más de la fila: mismo tamaño y mismas animaciones, centrados o a la izquierda como el resto. Desactivado, van aparte. Vale para todos los estilos.",
     remote: "Ligero por Escritorio remoto",
     remote_why: "Sin transparencias ni animaciones mientras la sesión es remota.",
     battery: "Batería como la de Windows 11",
@@ -112,6 +118,8 @@ const EN: Texts = Texts {
     look_ask: "W11 style and a Dock like Windows 11's",
     bar: "Bar colour",
     bar_why: "The Dock's bar while it follows the theme's colours. By default, the theme's.",
+    joined: "Start and Search together with the apps",
+    joined_why: "Two more icons of the row: the same size and the same motion, centred or at the left as the rest. Off, they stand apart. It works with every style.",
     remote: "Light over Remote Desktop",
     remote_why: "No transparency or animations while the session is remote.",
     battery: "Battery like Windows 11's",
@@ -442,7 +450,7 @@ pub(crate) fn windows_parts(s: &Settings) -> bool {
     s.w11_look >= W11_FILES
 }
 
-/// Windows 11's round corners and narrow panel of hidden icons: with the W11 style and with the Xescosoft one.
+/// Windows 11's round corners on the Dock's panels: with the W11 style and with the Xescosoft one.
 pub(crate) fn windows_corners(s: &Settings) -> bool {
     windows_parts(s) || s.xescosoft_look
 }
@@ -531,6 +539,30 @@ pub(crate) fn dock_card(p: &Palette, s: &Settings) -> AnyElement {
     card(p, L::PanelBottom, t.dock, Some(t.dock_why), switch("fork-dock", p, on, move |_, cx| set_dock(!on, cx)))
 }
 
+/// Shift is down now.
+pub(crate) fn shift_held() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    unsafe { GetAsyncKeyState(i32::from(VK_SHIFT.0)) < 0 }
+}
+
+/// Whether Start and search stand in the apps' island: the original's switch and its one island, or ours, which also counts in one bar.
+pub(crate) fn start_joined(s: &Settings) -> bool {
+    s.dock_unified || s.dock_start_joined || (s.dock_merge_left && !s.dock_backdrop_always)
+}
+
+fn join_start(on: bool, cx: &mut App) {
+    settings::update(cx, |s| {
+        s.dock_start_joined = on;
+        s.dock_merge_left &= on;
+    });
+}
+
+/// Ours, with the Dock's look (nothing to choose while the Dock is one island: they are always in it).
+pub(crate) fn joined_card(p: &Palette, s: &Settings) -> Option<AnyElement> {
+    let (t, on) = (texts(), start_joined(s));
+    (!s.dock_unified).then(|| card(p, L::Layers, t.joined, Some(t.joined_why), switch("fork-joined", p, on, move |_, cx| join_start(!on, cx))))
+}
+
 /// The bar's colour (`dock_bar_color`), with the Dock's look.
 pub(crate) fn bar_card(p: &Palette, picker: AnyElement) -> AnyElement {
     let t = texts();
@@ -550,7 +582,8 @@ pub(crate) fn look_items(cx: &App) -> Vec<crate::fluent_menu::Item> {
         Item::action(title, MenuIcon::Lucide(L::Palette), move |_, cx| set_look((!on).then_some(look), cx)).checked(on)
     };
     let original = now.is_none();
-    vec![
+    let (one_island, joined) = (s.dock_unified, start_joined(s));
+    let mut items = vec![
         Item::action(t.original, MenuIcon::Lucide(L::Palette), move |_, cx| {
             if !original {
                 set_look(None, cx)
@@ -561,7 +594,11 @@ pub(crate) fn look_items(cx: &App) -> Vec<crate::fluent_menu::Item> {
         look(Look::W11, t.look),
         look(Look::Familiar, t.familiar),
         Item::action(t.dock, MenuIcon::Lucide(L::PanelBottom), move |_, cx| set_dock(!dock, cx)).checked(dock),
-    ]
+    ];
+    if !one_island {
+        items.push(Item::action(t.joined, MenuIcon::Lucide(L::Layers), move |_, cx| join_start(!joined, cx)).checked(joined));
+    }
+    items
 }
 
 /// The cards on top of the "Replace File Explorer" page.
@@ -580,6 +617,7 @@ pub(crate) fn cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
     }
     v.extend(look_cards(p, s));
     v.push(dock_card(p, s));
+    v.extend(joined_card(p, s));
     let light = s.remote_light;
     let flip = move |_: &mut Window, cx: &mut App| {
         settings::update(cx, |s| s.remote_light = !light);

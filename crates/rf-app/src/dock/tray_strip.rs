@@ -421,6 +421,13 @@ fn refresh(cx: &mut App) {
 }
 
 /// The state changed: the island gets its new width, the host its new rectangles, the open panel its new size.
+/// The panel opened or closed: the chevron turns (`w11_chevron.rs`).
+pub(super) fn chevron_turns(cx: &mut App) {
+    if let Some(right) = cx.try_global::<TrayState>().and_then(|st| st.right.upgrade()) {
+        right.update(cx, |_, cx| cx.notify());
+    }
+}
+
 fn after_change(cx: &mut App) {
     let Some(st) = cx.try_global::<TrayState>() else { return };
     let (right, extra, gone) = (st.right.clone(), st.lay.extra_width(), st.snap.is_none());
@@ -515,22 +522,15 @@ pub fn overflow_rect(cx: &App) -> Option<Rect> {
     super::panel::overflow_rect(cx)
 }
 
-/// The hidden-icons panel's limits now: what the screen allows, and at least as wide as the right island's glass, out of which the
-/// panel grows (a narrower panel left the grown glass empty at its left: a user's picture). In the monitor's logical px.
-fn panel_limits(st: &TrayState, cx: &App) -> ts::OvfLimits {
-    let island = glass_and_unit(cx).zip(host::monitor_work(cx)).map_or(0.0, |((glass, _), (scale, _))| glass.width() as f32 / scale.max(0.01));
-    if narrow_overflow(cx) { st.ovf.rows_of(4) } else { st.ovf.at_least(island) }
-}
-
-/// This fork's styles have the hidden icons as Windows 11 does: four to a row, over the chevron. A panel this narrow cannot grow out of
-/// the island, so it opens over it (`grow_host::config`).
-pub(super) fn narrow_overflow(cx: &App) -> bool {
-    cx.try_global::<crate::settings::Settings>().is_some_and(crate::fork_run::windows_corners)
+/// The hidden-icons panel's limits now: what the screen allows. This fork has it as Windows 11 does in every style: five to a row, over
+/// the chevron. A panel this narrow cannot grow out of the island, so it opens over it (`grow_host::config`).
+fn panel_limits(st: &TrayState) -> ts::OvfLimits {
+    st.ovf.rows_of(5)
 }
 
 /// `panel` moved to stand over the chevron, inside `work`: Windows' place for it.
 pub(super) fn over_chevron(panel: Rect, work: Rect, cx: &App) -> Rect {
-    let Some(chevron) = source_rect(Source::Chevron, cx).filter(|_| narrow_overflow(cx)) else { return panel };
+    let Some(chevron) = source_rect(Source::Chevron, cx).filter(|_| !host::vertical(cx)) else { return panel };
     let left = (chevron.left + (chevron.width() - panel.width()) / 2).clamp(work.left, (work.right - panel.width()).max(work.left));
     Rect::from_xywh(left, panel.top, panel.width(), panel.height())
 }
@@ -562,7 +562,7 @@ fn source_rect(src: Source, cx: &App) -> Option<Rect> {
             let scale = host::home_work(cx)?.0;
             let panel = overflow_rect(cx)?;
             let n = st.lay.overflow.len();
-            let limits = panel_limits(st, cx);
+            let limits = panel_limits(st);
             (k < ts::ovf_grid(n, limits).shown).then(|| {
                 let [x, y, w, h] = ts::ovf_cell_in(n, k, limits);
                 Rect::from_xywh(panel.left + device_px(x, scale), panel.top + device_px(y, scale), device_px(w, scale), device_px(h, scale))
@@ -771,7 +771,7 @@ pub fn strip_element(pal: Palette, cx: &App) -> Option<AnyElement> {
             .cursor_pointer()
             .when(chevron_hot, |d| d.bg(if target == Some(DropTarget::Chevron) { drop_bg } else { hover_bg }))
             .when(pressed == Some(Source::Chevron), |d| d.bg(press_bg))
-            .child(Icon::new(if host::dock_edge(cx) == rf_win::dock::layout::DockEdge::Top { L::ChevronDown } else { L::ChevronUp }).size(px(if ts::windows_side() { 20. } else { 14. } * k)).text_color(if ts::windows_side() { pal.text() } else { pal.text_secondary() }.hsla()));
+            .child(super::w11_chevron::turning(overflow_rect(cx).is_some(), Icon::new(if host::dock_edge(cx) == rf_win::dock::layout::DockEdge::Top { L::ChevronDown } else { L::ChevronUp }).size(px(if ts::windows_side() { 20. } else { 14. } * k)).text_color(if ts::windows_side() { pal.text() } else { pal.text_secondary() }.hsla())));
         let [hx, hy, hw, hh] = ts::hit_chevron_box(n);
         let hit = div().id(("tray-chevron-hit", n)).absolute().when(!vertical, |d| d.left(px(hx * k)).top(px(hy * k)).w(px(hw * k)).h(px(hh * k))).when(vertical, |d| d.top(px(hx * k)).left(px(hy * k)).h(px(hw * k)).w(px(hh * k))).cursor_pointer();
         row = row.child(chevron).child(wire(hit, Source::Chevron));
@@ -821,7 +821,7 @@ pub fn overflow_data(cx: &App) -> OverflowData {
     };
     let total = st.lay.overflow.len();
     // (the frame that says "drop here" is for an icon coming from the strip)
-    let limits = panel_limits(st, cx);
+    let limits = panel_limits(st);
     let drop_gap = match st.drag.as_ref().map(|d| d.target) {
         Some(DropTarget::OverflowAt(gap)) => match dragged {
             Some(src) if gap == src || gap == src + 1 => None,
@@ -868,7 +868,7 @@ pub fn overflow_picture(k: usize, size: f32, pal: Palette, cx: &App) -> AnyEleme
 
 /// How many columns the panel has for the icons it holds now.
 pub fn overflow_cols(cx: &App) -> usize {
-    cx.try_global::<TrayState>().map_or(0, |st| ts::ovf_grid(st.lay.overflow.len(), panel_limits(st, cx)).cols)
+    cx.try_global::<TrayState>().map_or(0, |st| ts::ovf_grid(st.lay.overflow.len(), panel_limits(st)).cols)
 }
 
 /// The key of the icon in cell `k` of the overflow panel now.
@@ -1081,7 +1081,7 @@ fn drop_target_at(cursor: (i32, i32), cx: &App) -> Option<DropTarget> {
     if let Some(ovf) = overflow_rect(cx)
         && ovf.contains(cursor.0, cursor.1)
     {
-        return Some(DropTarget::OverflowAt(ts::ovf_drop_slot(ovf, unit, st.lay.overflow.len(), panel_limits(st, cx), cursor)));
+        return Some(DropTarget::OverflowAt(ts::ovf_drop_slot(ovf, unit, st.lay.overflow.len(), panel_limits(st), cursor)));
     }
     let edge = host::dock_edge(cx).upright();
     if edge.is_vertical() {

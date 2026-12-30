@@ -208,7 +208,8 @@ impl Prefs {
             unified: s.dock_unified,
             // One island merges Start/search into the main island automatically so icons share magnification;
             // Always one bar keeps its existing layout (issue 1939).
-            merge_left: (s.dock_merge_left || s.dock_unified) && !(s.dock_backdrop_always && !s.dock_unified),
+            // (this fork's switch joins them in every style: `fork_run::start_joined`)
+            merge_left: crate::fork_run::start_joined(s),
             side_tall: s.dock_side_tall,
             side_same: s.dock_side_same,
             side_size: s.dock_side_size,

@@ -427,6 +427,7 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("dock_text_color", Some(DockLook), Top),
     p("dock_w11", Some(DockLook), Top),
     p("dock_bar_color", Some(DockLook), Child),
+    p("dock_start_joined", Some(DockLook), Top),
     p("dock_windows_font", Some(DockLook), Top),
     p("dock_active_accent", Some(DockLook), Top),
     p("dock_lively", Some(DockLook), Top),

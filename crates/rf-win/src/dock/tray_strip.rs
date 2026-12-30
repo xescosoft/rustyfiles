@@ -517,7 +517,7 @@ pub struct OvfLimits {
     /// the cells keep their size and their places, and more icons make the panel HIGHER (the icons' size is fixed,
     /// the height grows with their number).
     pub min_w: f32,
-    /// This fork, with its styles: the most icons in a row, whatever the island's width (0: as above). Fewer icons, a narrower panel.
+    /// This fork: Windows 11's panel, in every style. The most icons in a row, whatever the island's width (0: as above). Fewer icons, a narrower panel.
     pub per_row: usize,
 }
 
@@ -535,9 +535,22 @@ impl OvfLimits {
         OvfLimits { min_w: if w.is_finite() { w.clamp(0.0, self.max_w) } else { 0.0 }, ..self }
     }
 
+    /// A cell, the room round the cells and a picture: Windows 11's (measured on its panel at 100 %) with [`rows_of`](Self::rows_of).
+    pub fn cell(self) -> f32 {
+        if self.per_row > 0 { 40.0 } else { OVF_CELL }
+    }
+
+    fn pad(self) -> f32 {
+        if self.per_row > 0 { 4.0 } else { OVF_PAD }
+    }
+
+    pub fn icon(self) -> f32 {
+        if self.per_row > 0 { 16.0 } else { OVF_ICON }
+    }
+
     /// The width of one column: a cell, or more when the panel's least width leaves room (the cell stands in its middle).
     fn slot(self, cols: usize) -> f32 {
-        OVF_CELL.max((self.min_w - 2.0 * OVF_PAD) / cols.max(1) as f32)
+        self.cell().max((self.min_w - 2.0 * self.pad()) / cols.max(1) as f32)
     }
 
     /// For a monitor whose work area is `work_w` x `work_h` logical px: nine tenths of the width and three quarters of the height, so
@@ -547,7 +560,7 @@ impl OvfLimits {
     }
 
     fn max_cols(self) -> usize {
-        (((self.max_w - 2.0 * OVF_PAD) / OVF_CELL).floor().max(1.0)) as usize
+        (((self.max_w - 2.0 * self.pad()) / self.cell()).floor().max(1.0)) as usize
     }
 
     /// The columns a panel of the least width holds (0: no least width, the count decides).
@@ -556,7 +569,7 @@ impl OvfLimits {
     }
 
     fn max_rows(self) -> usize {
-        (((self.max_h - 2.0 * OVF_PAD) / OVF_CELL).floor().max(1.0)) as usize
+        (((self.max_h - 2.0 * self.pad()) / self.cell()).floor().max(1.0)) as usize
     }
 }
 
@@ -614,7 +627,7 @@ pub fn ovf_size_in(count: usize, limits: OvfLimits) -> (f32, f32) {
         return (OVF_EMPTY_W.max(limits.min_w), OVF_EMPTY_H + 2.0 * OVF_PAD);
     }
     let g = ovf_grid(count, limits);
-    (2.0 * OVF_PAD + g.cols as f32 * limits.slot(g.cols), 2.0 * OVF_PAD + g.rows as f32 * OVF_CELL)
+    (2.0 * limits.pad() + g.cols as f32 * limits.slot(g.cols), 2.0 * limits.pad() + g.rows as f32 * limits.cell())
 }
 
 /// Cell `i` (x, y, w, h), logical px in the panel.
@@ -626,12 +639,12 @@ pub fn ovf_cell(count: usize, i: usize) -> [f32; 4] {
 pub fn ovf_cell_in(count: usize, i: usize, limits: OvfLimits) -> [f32; 4] {
     let cols = ovf_grid(count, limits).cols.max(1);
     // (a cell stays a square; in a panel made wider than its cells each stands in the middle of its column's share)
-    let slot = limits.slot(cols);
-    [OVF_PAD + (i % cols) as f32 * slot + (slot - OVF_CELL) / 2.0, OVF_PAD + (i / cols) as f32 * OVF_CELL, OVF_CELL, OVF_CELL]
+    let (slot, cell, pad) = (limits.slot(cols), limits.cell(), limits.pad());
+    [pad + (i % cols) as f32 * slot + (slot - cell) / 2.0, pad + (i / cols) as f32 * cell, cell, cell]
 }
 
 /// The gap in the overflow panel's grid under `cursor` (device px, screen coordinates): `0..=shown`, before cell `n` (or after the last
-/// cell when equal to `shown`, issue 2483). Uses the same column width (`limits.slot`) and row height (`OVF_CELL`) as [`ovf_cell_in`].
+/// cell when equal to `shown`, issue 2483). Uses the same column width (`limits.slot`) and row height (`limits.cell`) as [`ovf_cell_in`].
 pub fn ovf_drop_slot(rect: Rect, scale: f32, total: usize, limits: OvfLimits, cursor: (i32, i32)) -> usize {
     let g = ovf_grid(total, limits);
     if g.shown == 0 || g.cols == 0 || g.rows == 0 {
@@ -641,9 +654,9 @@ pub fn ovf_drop_slot(rect: Rect, scale: f32, total: usize, limits: OvfLimits, cu
     let lx = (cursor.0 - rect.left) as f32 / s;
     let ly = (cursor.1 - rect.top) as f32 / s;
     let slot = limits.slot(g.cols).max(1.0);
-    let col = ((lx - OVF_PAD) / slot).floor().clamp(0.0, (g.cols - 1) as f32) as usize;
-    let row = ((ly - OVF_PAD) / OVF_CELL).floor().clamp(0.0, (g.rows - 1) as f32) as usize;
-    let in_col = (lx - OVF_PAD) - col as f32 * slot;
+    let col = ((lx - limits.pad()) / slot).floor().clamp(0.0, (g.cols - 1) as f32) as usize;
+    let row = ((ly - limits.pad()) / limits.cell()).floor().clamp(0.0, (g.rows - 1) as f32) as usize;
+    let in_col = (lx - limits.pad()) - col as f32 * slot;
     let after = usize::from(in_col > slot * 0.5);
     (row * g.cols + col + after).min(g.shown)
 }
@@ -1656,12 +1669,13 @@ mod tests {
         assert!(!take_keyboard(0));
     }
 
-    /// This fork's styles: four to a row whatever the island's width, and no wider than its icons.
+    /// This fork: five to a row whatever the island's width, no wider than its icons, with Windows' sizes.
     #[test]
-    fn a_windows_panel_has_four_icons_to_a_row() {
-        let l = OvfLimits::for_work(2560.0, 1392.0).at_least(300.0).rows_of(4);
-        assert_eq!([1, 3, 4, 5, 12].map(|n| { let g = ovf_grid(n, l); (g.cols, g.rows, g.shown) }), [(1, 1, 1), (3, 1, 3), (4, 1, 4), (4, 2, 5), (4, 3, 12)]);
-        assert_eq!(ovf_size_in(12, l), (2.0 * OVF_PAD + 4.0 * OVF_CELL, 2.0 * OVF_PAD + 3.0 * OVF_CELL));
+    fn a_windows_panel_has_five_icons_to_a_row() {
+        let l = OvfLimits::for_work(2560.0, 1392.0).at_least(300.0).rows_of(5);
+        assert_eq!([1, 4, 5, 6, 12].map(|n| { let g = ovf_grid(n, l); (g.cols, g.rows, g.shown) }), [(1, 1, 1), (4, 1, 4), (5, 1, 5), (5, 2, 6), (5, 3, 12)]);
+        assert_eq!(ovf_size_in(10, l), (208.0, 88.0));
+        assert_eq!(ovf_cell_in(10, 9, l), [164.0, 44.0, 40.0, 40.0]);
     }
 
     #[test]

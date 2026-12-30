@@ -114,6 +114,7 @@ impl OverflowView {
         self.cursor_key = None;
         self.reported = self.size(cx);
         cx.notify();
+        cx.defer(tray_strip::chevron_turns);
     }
 
     /// The button was pressed again while the panel was shrinking back into its island (`grow_host.rs`): the motion turns round and the
@@ -133,6 +134,8 @@ impl OverflowView {
                 Some((shape, radius)) => PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius),
                 None => PopupGlass::start_dock_panel(self.hwnd, dark),
             });
+            // (this fork: round in every style, as Windows 11's)
+            rf_win::window::set_round_corners(self.hwnd);
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
         window.focus(&self.focus, cx);
@@ -143,6 +146,7 @@ impl OverflowView {
         self.closing = true;
         self.anim = Some((Instant::now(), false));
         cx.notify();
+        cx.defer(tray_strip::chevron_turns);
     }
 
     /// Hidden: the glass comes off. The tip of an icon in the panel goes with it.
@@ -250,7 +254,7 @@ impl Render for OverflowView {
                 .when(data.hover == Some(k), |d| d.bg(hover))
                 .when(data.pressed == Some(k), |d| d.bg(press_bg))
                 .when(data.dragged == Some(k), |d| d.opacity(0.35))
-                .child(tray_strip::overflow_picture(k, ts::OVF_ICON, pal, cx));
+                .child(tray_strip::overflow_picture(k, data.limits.icon(), pal, cx));
             body = body.child(tray_strip::wire(cell, Source::Overflow(k)));
         }
         // where a dragged icon would land inside the overflow panel (issue 2483)
@@ -264,7 +268,7 @@ impl Render for OverflowView {
                 let [cx_cell, cy_cell, cw_cell, _] = ts::ovf_cell_in(data.total, data.count - 1, data.limits);
                 [cx_cell + cw_cell - 1.0, cy_cell + 3.0]
             };
-            body = body.child(div().absolute().left(px(mx)).top(px(my)).w(px(2.)).h(px(ts::OVF_CELL - 6.0)).rounded_full().bg(ring));
+            body = body.child(div().absolute().left(px(mx)).top(px(my)).w(px(2.)).h(px(data.limits.cell() - 6.0)).rounded_full().bg(ring));
         }
         // a dragged icon over the panel: the panel is the place to let it go
         if data.drop_into {
