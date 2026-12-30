@@ -13,7 +13,7 @@ Tema perquè qui ve de Windows 11 s'hi trobi com a casa.
 S'activen des de tres llocs: el menú de la cantonada de la finestra, **Aparença › Tema** i **Xesco Files i Windows**. En una instal·lació nova
 vénen apagats i es veu l'aspecte del programa original.
 
-Va dins del programa, i per tant de l'instal·lador de cada marca. **Actualitzar no canvia mai l'aspecte.** Si es canvia `theme.toml` o la
+Va dins del programa, i per tant de l'instal·lador de cada marca. **Actualitzar no canvia mai l'aspecte**, tret del logo que la 1.3.5.1 posava a l'Inici, que passa a ser els quatre quadrats. Si es canvia `theme.toml` o la
 part de finestra de `settings.toml`, cal pujar `EDITION` a `fork_run.rs`: qui ja té l'estil activat veu un avís que hi ha novetats.
 
 ## Origen dels colors

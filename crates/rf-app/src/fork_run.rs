@@ -6,6 +6,7 @@
 //!
 //! Explorer's process stays underneath either way: Windows' own Settings, dialogs and Store apps need it.
 
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use gpui::{AnyElement, App, Window};
@@ -342,7 +343,13 @@ fn set_dock(on: bool, cx: &mut App) {
                     std::fs::write(&before, toml::to_string(&own).unwrap_or_default())?;
                     return Ok(look);
                 }
-                let kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str::<toml::Table>(&t).ok());
+                let mut kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str::<toml::Table>(&t).ok());
+                // (kept while that logo was still there: it does not come back)
+                if let Some(kept) = kept.as_mut()
+                    && kept.get("dock_start_icon").and_then(|v| v.as_str()).is_some_and(|i| is_old_start_logo(i, &dir.join("themes"), rf_brand::SMALL_LOGO))
+                {
+                    kept.insert("dock_start_icon".into(), look["dock_start_icon"].clone());
+                }
                 let _ = std::fs::remove_file(&before);
                 Ok::<_, std::io::Error>(kept.unwrap_or_else(|| values_of(&Settings::default(), &look)))
             })
@@ -358,6 +365,26 @@ fn set_dock(on: bool, cx: &mut App) {
         });
     })
     .detach();
+}
+
+/// Whether `icon` is the brand's logo as 1.3.5.1's style put it on the Start button: its place, and nothing but that picture in it.
+fn is_old_start_logo(icon: &str, themes: &Path, logo: Option<&str>) -> bool {
+    let (icon, Some(logo)) = (Path::new(icon), logo) else { return false };
+    Look::ALL.iter().any(|l| icon == themes.join(l.folder()).join("start.svg")) && std::fs::read(icon).is_ok_and(|b| b == logo.as_bytes())
+}
+
+/// The one thing an update changes by itself: the user did not choose that logo, the style of 1.3.5.1 brought it. The four squares take
+/// its place; a picture the user picked stays.
+pub(crate) fn drop_old_start_logo(cx: &mut App) {
+    let (Some(themes), Some(dir)) = (crate::themes::dir(), settings::app_dir()) else { return };
+    if !decides() || !is_old_start_logo(&cx.global::<Settings>().dock_start_icon, &themes, rf_brand::SMALL_LOGO) {
+        return;
+    }
+    let squares = dir.join(START);
+    match std::fs::write(&squares, START_PICTURE) {
+        Ok(()) => settings::update(cx, |s| s.dock_start_icon = squares.to_string_lossy().into_owned()),
+        Err(e) => log::warn!("the Start button's picture could not be written: {e}"),
+    }
 }
 
 fn is_look(theme: &str) -> bool {
@@ -560,6 +587,20 @@ mod tests {
         assert_eq!(own_values(now.clone(), None), now);
         assert!(look_on(&Settings { theme_folder: "Familiar".into(), ..Default::default() }) == Some(Look::Familiar) && look_on(&Settings::default()).is_none());
         assert!(look_on(&Settings { w11_look: EDITION, theme_folder: "Other".into(), ..Default::default() }) == Some(Look::W11));
+    }
+
+    #[test]
+    fn only_the_logo_the_old_style_brought_leaves_the_start_button() {
+        let dir = std::env::temp_dir().join(format!("rf-start-logo-{}", std::process::id()));
+        let ours = dir.join("W11").join("start.svg");
+        std::fs::create_dir_all(ours.parent().unwrap()).unwrap();
+        std::fs::write(&ours, "logo").unwrap();
+        std::fs::write(dir.join("mine.svg"), "logo").unwrap();
+        let old = |icon: &Path, logo| super::is_old_start_logo(&icon.to_string_lossy(), &dir, logo);
+        assert!(old(&ours, Some("logo")));
+        assert!(!old(&ours, Some("another")), "the user's own picture in that place");
+        assert!(!old(&dir.join("mine.svg"), Some("logo")) && !old(Path::new(""), Some("logo")) && !old(&ours, None));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
