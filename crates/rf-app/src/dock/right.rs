@@ -477,6 +477,7 @@ impl RightIsland {
             .map(|s| match s {
                 Status::Battery if block => plan::BATTERY_BLOCK_BUTTON,
                 Status::Network if speed => net_speed::button_width(),
+                _ if ts::windows_side() && !super::host::vertical(cx) => super::w11_side::width(*s),
                 _ => plan::button_w(),
             })
             .collect()
@@ -564,7 +565,7 @@ impl RightIsland {
     }
 
     fn sync_clock_measure(&mut self, window: &Window, cx: &App) {
-        let font = super::host::dock_font(cx);
+        let font = super::w11_side::font(cx).map(Into::into).or_else(|| super::host::dock_font(cx));
         if let Some((t, d, f, _)) = &self.clock_measure
             && *t == self.lines.time
             && *d == self.lines.date
@@ -585,7 +586,7 @@ impl RightIsland {
             let run = TextRun { len: s.len(), font: style_font.clone(), color: black(), background_color: None, underline: None, strikethrough: None };
             f32::from(ts.layout_line(s, px(size), &[run], None).width)
         };
-        let w = measure(&self.lines.time, plan::CLOCK_TIME_SIZE).max(measure(&self.lines.date, plan::CLOCK_DATE_SIZE)).ceil() + plan::CLOCK_PAD + 2.0;
+        let w = measure(&self.lines.time, if ts::windows_side() { plan::CLOCK_DATE_SIZE } else { plan::CLOCK_TIME_SIZE }).max(measure(&self.lines.date, plan::CLOCK_DATE_SIZE)).ceil() + plan::CLOCK_PAD + 2.0;
         self.clock_measure = Some((self.lines.time.clone(), self.lines.date.clone(), font, w));
     }
 
@@ -597,11 +598,11 @@ impl RightIsland {
             let status = plan::status_block(buttons);
             // (the clock's length along the edge is its packed lines' height, never less than the horizontal block's, issue 1932)
             let clock = plan::vertical_height(&self.lines, self.clock_room(cx)).max(plan::CLOCK_H);
-            return 2.0 * plan::SIDE_PAD + status + clock + self.tray_extra + if self.content.bell { plan::right_gap() + plan::button_w() } else { 0.0 } + if self.mon.is_home() && show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 };
+            return 2.0 * plan::SIDE_PAD + status + clock + self.tray_extra + if self.content.bell { plan::bell_room() } else { 0.0 } + if self.mon.is_home() && show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 };
         }
         let clock_w = self.clock_width();
         if self.mon.is_home() {
-            plan::SIDE_PAD + plan::status_block_of(&self.status_widths(cx)) + clock_w + plan::right_gap() + plan::button_w() + plan::SIDE_PAD + self.tray_extra + if show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 }
+            plan::SIDE_PAD + plan::status_block_of(&self.status_widths(cx)) + clock_w + plan::bell_room() + plan::SIDE_PAD + self.tray_extra + if show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 }
         } else {
             plan::right_width_secondary(clock_w, self.content.bell)
         }
@@ -870,7 +871,7 @@ impl RightIsland {
             ),
             OwnTip::Clock => (clock_ix, rf_win::dock::clock::long_date().unwrap_or_else(|| self.lines.date.clone())),
             OwnTip::Bell => (clock_ix + 1, crate::t!("Bildirimler").to_string()),
-            OwnTip::ShowDesktop => (clock_ix + 2, crate::t!("Masaüstünü göster").to_string()),
+            OwnTip::ShowDesktop => (clock_ix + if plan::bell_room() > 0.0 { 2 } else { 1 }, crate::t!("Masaüstünü göster").to_string()),
         };
         let b = match (which, controls.get(ix).copied()) {
             (_, Some(b)) => b,
@@ -1002,7 +1003,7 @@ fn battery_button(cx: &App, pal: Palette, k: f32) -> gpui::AnyElement {
     let (hover, pressed) = (pal.hover_fill().hsla(), pal.press_plate().hsla());
     let mut b = div()
         .id("dock-battery")
-        .w(px(plan::button_w() * k))
+        .w(px(if ts::windows_side() && !super::host::vertical(cx) { super::w11_side::width(Status::Battery) } else { plan::button_w() } * k))
         .h(px(plan::BUTTON * k))
         .flex()
         .flex_col()
@@ -1012,7 +1013,7 @@ fn battery_button(cx: &App, pal: Palette, k: f32) -> gpui::AnyElement {
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .active(move |s| s.bg(pressed))
-        .child(if w11 { super::w11_battery::symbol(&snap, pal.text().hsla(), pal.mix, k, filled_bolt) } else { Icon::new(icon).size(px(14. * k)).text_color(color).into_any_element() });
+        .child(if w11 { super::w11_battery::symbol(&snap, pal.text().hsla(), k) } else { Icon::new(icon).size(px(14. * k)).text_color(color).into_any_element() });
     if let Some(p) = snap.percent.filter(|_| level) {
         b = b.child(
             div().text_size(px(9. * k)).line_height(px(10. * k)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(color).child(SharedString::from(format!("{p}%"))),
@@ -1168,7 +1169,7 @@ fn read_language() -> rf_win::inputlang::Current {
 /// The input-language button: the language's short name ("TUR", "ENG") in a button of the others' size, as Windows' taskbar writes it.
 /// The IME's mode button is the same with the IME's symbol ("あ", "A", "中"), larger, as Windows' does (`id` tells them apart).
 /// Before the first reading with a window in front there is no name yet: the symbol stands in.
-fn lang_button(id: &'static str, code: &str, pal: Palette, k: f32) -> gpui::AnyElement {
+fn lang_button(id: &'static str, code: &str, width: f32, font: Option<SharedString>, pal: Palette, k: f32) -> gpui::AnyElement {
     if code.is_empty() {
         return icon_button(id, L::Languages, pal, k).into_any_element();
     }
@@ -1176,7 +1177,8 @@ fn lang_button(id: &'static str, code: &str, pal: Palette, k: f32) -> gpui::AnyE
     let (size, line) = if code.chars().count() == 1 { (14., 18.) } else if ts::windows_side() { (12., 16.) } else { (11., 14.) };
     div()
         .id(id)
-        .w(px(plan::button_w() * k))
+        .w(px(width * k))
+        .when_some(font, |d, f| d.font_family(f))
         .h(px(plan::BUTTON * k))
         .flex()
         .items_center()
@@ -1286,8 +1288,9 @@ fn show_desktop_strip(pal: Palette, k: f32, vertical: bool) -> Stateful<Div> {
         // Discord report, 2026-12-19: on a right-side Dock the line ran down the strip's side)
         .when(!vertical, |d| d.border_l_1())
         .when(vertical, |d| d.border_t_1())
-        .border_color(pal.separator().hsla())
-        .hover(move |s| s.bg(pal.hover_fill().hsla()))
+        // (Windows 11 draws the line only under the pointer)
+        .border_color(if ts::windows_side() { transparent_black() } else { pal.separator().hsla() })
+        .hover(move |s| s.bg(pal.hover_fill().hsla()).border_color(pal.separator().hsla()))
         .drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(pal.hover_fill().hsla()))
         .on_click(|_, _, _| crate::shell::keylayer::toggle_show_desktop())
 }
@@ -1335,7 +1338,6 @@ fn bell_button(pal: Palette, badge: Option<usize>, k: f32, on_click: impl Fn(&mu
         .active(move |s| s.bg(pressed))
         .child(super::w11_side::symbol(L::Bell, STATUS_GLYPH, pal, k))
         // (this fork: a dot, as Windows' own; the number is in the panel)
-        .when(badge.is_some() && ts::windows_side(), |d| d.child(super::w11_side::dot(look.accent, k)))
         .when_some(badge.filter(|_| !ts::windows_side()), |d, count| {
             d.child(
                 div()
@@ -1588,11 +1590,12 @@ impl Render for RightIsland {
             .hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))
             .font_features(clock_features())
+            .when_some(super::w11_side::font(cx), |d, f| d.font_family(f))
             .children(clock_lines)
             .when(!vertical, |d| {
                 d.child(div().whitespace_nowrap().text_size(px(if ts::windows_side() { plan::CLOCK_DATE_SIZE } else { plan::CLOCK_TIME_SIZE } * k)).line_height(px(plan::CLOCK_TIME_LINE * k)).child(self.lines.time.clone()))
                     .when(!self.lines.date.is_empty(), |d| {
-                        d.child(div().whitespace_nowrap().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(plan::CLOCK_DATE_LINE * k)).text_color(if ts::windows_side() { pal.text() } else { pal.text_secondary() }.hsla()).child(self.lines.date.clone()))
+                        d.child(div().whitespace_nowrap().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(if ts::windows_side() { plan::CLOCK_TIME_LINE } else { plan::CLOCK_DATE_LINE } * k)).text_color(if ts::windows_side() { pal.text() } else { pal.text_secondary() }.hsla()).child(self.lines.date.clone()))
                     })
             })
             .on_hover(cx.listener(|me, on: &bool, _, cx| me.own_hover(OwnTip::Clock, *on, cx)))
@@ -1602,6 +1605,7 @@ impl Render for RightIsland {
         // The island's own buttons with a gap between two of them. One that is being dragged is faint, and a thin mark in the accent
         // colour stands where it would land (as in the tray strip beside them).
         let dragged = self.status_press.as_ref().filter(|p| p.press.dragging).map(|p| (p.which, p.target));
+        let (widths, font) = (self.status_widths(cx), super::w11_side::font(cx));
         let status_row = (!buttons.is_empty()).then(|| {
             let mut row = h_flex().relative().flex_shrink_0().items_center().when(vertical, |d| d.flex_col());
             for (i, which) in buttons.iter().copied().enumerate() {
@@ -1610,10 +1614,10 @@ impl Render for RightIsland {
                     Status::Security => icon_button("dock-security", L::ShieldCheck, pal, k).into_any_element(),
                     // (as Windows' taskbar: the IME in use by its icon while the window in front types through one, else the language)
                     Status::Language if self.lang.ime_layout => ime_button(self.lang_icon(), pal, k),
-                    Status::Language => lang_button("dock-language", &self.lang.code, pal, k),
+                    Status::Language => lang_button("dock-language", &self.lang.code, widths[i], font.clone(), pal, k),
                     // (nothing to type in: a cross drawn as the other symbols are, as Windows' taskbar draws its own, not the letter)
                     Status::ImeMode if self.ime_off() => icon_button("dock-ime-mode", L::X, pal, k).into_any_element(),
-                    Status::ImeMode => lang_button("dock-ime-mode", &self.lang.ime, pal, k),
+                    Status::ImeMode => lang_button("dock-ime-mode", &self.lang.ime, widths[i], font.clone(), pal, k),
                     Status::Network => network_button(network_icon, self.speed.as_ref().filter(|_| !vertical), pal, k),
                     Status::Volume => icon_button("dock-volume", volume_icon, pal, k).into_any_element(),
                     Status::Battery => battery_button(cx, pal, k),
@@ -1622,6 +1626,8 @@ impl Render for RightIsland {
                     div()
                         .when(!vertical, |d| d.ml(px(if i == 0 { 0.0 } else { plan::right_gap() } * k))).when(vertical, |d| d.mt(px(if i == 0 { 0.0 } else { plan::right_gap() } * k)))
                         .when(dragged.is_some_and(|(w, _)| w == which), |d| d.opacity(0.35))
+                        // (a symbol that stands in for the language's name keeps its place's width)
+                        .when(ts::windows_side() && !vertical, |d| d.w(px(widths[i] * k)).flex().justify_center())
                         .id(("dock-status", i))
                         .on_hover(cx.listener(move |me, on: &bool, _, cx| me.own_hover(OwnTip::Status(which), *on, cx)))
                         .on_mouse_down(MouseButton::Left, cx.listener(move |me, e: &MouseDownEvent, _, cx| {
@@ -1704,7 +1710,7 @@ impl Render for RightIsland {
                     d.child(div().when(!vertical, |d| d.ml(px(ts::sep_gap() * k)).w(px(rf_win::dock::layout::SEPARATOR_WIDTH * k)).h(px(plan::RIGHT_SEP_HEIGHT * k))).when(vertical, |d| d.mt(px(ts::sep_gap() * k)).h(px(rf_win::dock::layout::SEPARATOR_WIDTH * k)).w(px(plan::RIGHT_SEP_HEIGHT * k))).when(!ts::windows_side(), |d| d.bg(pal.separator().hsla())))
                 })
                 .child(clock)
-                .when(self.content.bell, |d| {
+                .when(self.content.bell && plan::bell_room() > 0.0, |d| {
                     d.child(
                         div()
                             .id("dock-bell-tip")
@@ -1743,7 +1749,7 @@ fn classify_home_hit(hit: usize, visible_tray: usize, has_chevron: bool, buttons
         None => (for_menu && has_chevron && hit == visible_tray).then_some(Spot::Glass),
         Some(i) if i < buttons.len() => Some(Spot::Status(buttons[i])),
         Some(i) if i == buttons.len() => Some(Spot::Clock),
-        Some(i) if i == buttons.len() + 1 => Some(Spot::Bell),
+        Some(i) if i == buttons.len() + 1 && plan::bell_room() > 0.0 => Some(Spot::Bell),
         // (the "Show desktop" strip)
         Some(_) => for_menu.then_some(Spot::Glass),
     }

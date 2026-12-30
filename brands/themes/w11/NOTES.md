@@ -69,9 +69,10 @@ Cada valor porta la marca dins de `theme.toml`. No s'ha copiat cap icona, imatge
 | «Substitueix o omet fitxers», amb la comparació dels dos. | `rf-app/src/fork_conflict.rs` |
 | Centre de control en graella de tres, amb nom a sota i la bateria al peu. | `rf-app/src/dock/w11_centre.rs`, `cc_model.rs` |
 | Icones ocultes: 4 per fila, damunt de la fletxa. | `rf-app/src/dock/tray_strip.rs`, `rf-win/src/dock/tray_strip.rs` |
-| Bateria del Dock: s'omple segons la càrrega i pren color segons l'estat. Té interruptor propi (Dock i escriptori) i es pot fer servir sense l'estil. | `rf-app/src/dock/w11_battery.rs` |
+| Bateria del Dock: s'omple segons la càrrega i pren color segons l'estat; endollada, verda i amb un llamp. Té interruptor propi (Dock i escriptori) i es pot fer servir sense l'estil. | `rf-app/src/dock/w11_battery.rs` |
 | Barra gairebé negra o clara, segons el tema; color propi si es vol (`dock_bar_color`). | `rf-app/src/dock/look.rs`, `w11_side.rs` |
-| Costat dret compacte, sense ratlles, amb els símbols de la lletra d'icones del Windows de l'usuari (no la distribuïm). | `rf-app/src/dock/w11_side.rs`, `plan.rs` |
+| Costat dret compacte, sense ratlles, amb els símbols i la lletra petita (Segoe UI Variable Small) del Windows de l'usuari (no les distribuïm). | `rf-app/src/dock/w11_side.rs`, `plan.rs` |
+| Sense campana: el rellotge obre les notificacions amb el calendari a sota. | `rf-app/src/dock/notif_view.rs`, `cal_view.rs`, `panel_more.rs` |
 | Botó d'Inici amb quatre quadrats blaus dibuixats aquí. El logotip de Windows és una marca de Microsoft: no se'n copia el fitxer. | `start.svg` |
 
 ## Escriptori remot

@@ -36,7 +36,7 @@ pub fn left_controls_secondary(search: rf_win::dock::monitors::Search) -> Vec<Bo
 pub fn right_controls_secondary(clock_width: f32, bell: bool) -> Vec<Box4> {
     let y = |h: f32| (SIDE_HEIGHT - h) / 2.0;
     let mut out = vec![[plan::SIDE_PAD, y(plan::CLOCK_H), clock_width, plan::CLOCK_H]];
-    if bell {
+    if bell && plan::bell_room() > 0.0 {
         out.push([plan::SIDE_PAD + clock_width + plan::right_gap(), y(plan::BUTTON), plan::button_w(), plan::BUTTON]);
     }
     out
@@ -81,7 +81,9 @@ pub fn right_controls_with(clock_width: f32, tray: Option<TrayShape>, tray_extra
     let clock = x + plan::status_block_of(widths);
     let bell = clock + clock_width + plan::right_gap();
     out.push([clock, y(plan::CLOCK_H), clock_width, plan::CLOCK_H]);
-    out.push([bell, y(plan::BUTTON), plan::button_w(), plan::BUTTON]);
+    if plan::bell_room() > 0.0 {
+        out.push([bell, y(plan::BUTTON), plan::button_w(), plan::BUTTON]);
+    }
     out
 }
 

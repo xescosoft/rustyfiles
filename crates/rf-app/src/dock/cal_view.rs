@@ -140,6 +140,11 @@ pub fn height() -> f32 {
     2.0 * PAD + DATE_H + NAV_H + HEAD_H + 6.0 * CELL_H + TIME_H + LINK_H + 4.0 * GAP + others * OTHER_H + agenda
 }
 
+/// Its height under the notifications (`w11_side`): without the large time and the link, which Windows' has not either.
+pub(super) fn part_height() -> f32 {
+    height() - TIME_H - LINK_H - 2.0 * GAP
+}
+
 pub fn size() -> (f32, f32) {
     (WIDTH, height())
 }
@@ -208,6 +213,8 @@ pub fn ms_to_next_second(millisecond: u16) -> u64 {
 }
 
 pub struct CalView {
+    /// Part of the notifications' panel (this fork's W11 Dock): no glass, no background and no motion of its own.
+    pub(super) part: bool,
     hwnd: isize,
     popup: Option<PopupGlass>,
     _watch: Option<Task<()>>,
@@ -236,6 +243,7 @@ pub struct CalView {
 impl CalView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         CalView {
+            part: false,
             hwnd: crate::look::window::hwnd_of(window),
             popup: None,
             _watch: None,
@@ -635,7 +643,7 @@ impl Render for CalView {
         // The island's glass is growing into this panel (`grow_host.rs`): the motion decides what is seen, the 120 ms easing stays out of it.
         let grown = super::grow_host::view_frame(super::panel::CALENDAR, window, cx);
         let fill = glass_watch::dock_panel_fill(look.dark, grown.map_or_else(|| self.popup.as_ref().is_none_or(|g| g.fallback()), |g| g.plain));
-        let frame = match (self.anim, grown) {
+        let frame = match (self.anim.filter(|_| !self.part), grown) {
             (_, Some(_)) | (None, None) => geo::Frame { opacity: 1.0, drop_px: 0.0, done: true },
             (Some((t, opening)), None) => geo::frame(t.elapsed().as_millis() as u32, opening, crate::settings::animations()),
         };
@@ -653,7 +661,7 @@ impl Render for CalView {
             .child(self.render_nav(&look, labels, cx))
             .child(self.render_grid(&look, labels, cx))
             .children(self.render_agenda(&look, window))
-            .child(
+            .when(!self.part, |d| d.child(
                 div()
                     .h(px(TIME_H))
                     .flex_shrink_0()
@@ -664,16 +672,16 @@ impl Render for CalView {
                     .font_weight(FontWeight::LIGHT)
                     .text_color(look.pal.text().hsla())
                     .child(self.time_text()),
-            )
+            ))
             .children(self.render_others(&look))
-            .child(self.render_link(&look, cx));
+            .when(!self.part, |d| d.child(self.render_link(&look, cx)));
         let font = super::host::dock_font(cx);
         div()
             .id("calendar-panel")
             .relative()
             .size_full()
             .when_some(font, |d, f| d.font_family(f))
-            .when(grown.is_none(), |d| d.bg(fill))
+            .when(grown.is_none() && !self.part, |d| d.bg(fill))
             .children(grown.map(|g| super::grow_view::wash(&g, fill)))
             .children(grown.and_then(|g| super::grow_view::hairline(&g, look.pal)))
             .text_color(look.pal.text().hsla())

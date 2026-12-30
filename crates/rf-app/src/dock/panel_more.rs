@@ -86,7 +86,7 @@ impl Hooks for NotifHooks {
         scrub(&self.handle, cx);
     }
     fn size(&self, cx: &App) -> (f32, f32) {
-        (notif_view::WIDTH, self.view.read(cx).height(cx))
+        (notif_view::width(), self.view.read(cx).height(cx))
     }
     fn redraw(&self, cx: &mut App) {
         let _ = self.handle.update(cx, |_, window, _| window.refresh());
@@ -141,7 +141,7 @@ fn create(id: PanelId, cx: &mut App) -> bool {
         let Some(handle) = open_hidden(cal_view::size(), display, near, scale, CalView::new, cx) else { return false };
         return register(id, island, handle.window_id(), hwnd_of(&handle, cx), Rc::new(CalHooks { handle }), cx);
     }
-    let Some(handle) = open_hidden((notif_view::WIDTH, 300.0), display, near, scale, NotifView::new, cx) else { return false };
+    let Some(handle) = open_hidden((notif_view::width(), 300.0), display, near, scale, NotifView::new, cx) else { return false };
     let Ok(view) = handle.entity(cx) else { return false };
     register(id, island, handle.window_id(), hwnd_of(&handle, cx), Rc::new(NotifHooks { handle, view }), cx)
 }
@@ -166,7 +166,8 @@ pub fn init_extra(_cx: &mut App) {}
 
 /// The clock's click on this monitor's dock: opens the calendar there, closes it when it is the open one there.
 pub fn toggle_calendar_on(mon: MonId, cx: &mut App) {
-    toggle_made(CALENDAR, mon, cx);
+    // (this fork's W11 Dock has both in one panel, as Windows 11)
+    toggle_made(if notif_view::with_calendar() { NOTIFICATIONS } else { CALENDAR }, mon, cx);
 }
 
 /// The bell's click on this monitor's dock: opens the notifications there, closes them when they are the open panel there.

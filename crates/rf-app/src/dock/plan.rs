@@ -239,10 +239,14 @@ pub const BUTTON: f32 = 32.0;
 pub const RIGHT_GAP: f32 = 4.0;
 /// A symbol's button is this wide now, and stands this far from the next: this fork has them closer together (`dock_w11`).
 pub fn button_w() -> f32 {
-    if rf_win::dock::tray_strip::windows_side() { 26.0 } else { BUTTON }
+    if rf_win::dock::tray_strip::windows_side() { 28.0 } else { BUTTON }
 }
 pub fn right_gap() -> f32 {
     if rf_win::dock::tray_strip::windows_side() { 0.0 } else { RIGHT_GAP }
+}
+/// The bell with the gap before it: nothing in this fork's W11 Dock, whose clock opens the notifications above the calendar, as Windows' does.
+pub fn bell_room() -> f32 {
+    if rf_win::dock::tray_strip::windows_side() { 0.0 } else { right_gap() + button_w() }
 }
 /// Space around the thin separator.
 #[cfg(test)]
@@ -419,7 +423,7 @@ pub fn right_width_for(lines: &ClockLines, buttons: usize) -> f32 {
 
 /// As [`right_width_for`], with each of the island's own buttons as wide as `widths` says (the battery block's is wider).
 pub fn right_width_with(lines: &ClockLines, widths: &[f32]) -> f32 {
-    SIDE_PAD + status_block_of(widths) + clock_width(lines) + right_gap() + button_w() + SIDE_PAD
+    SIDE_PAD + status_block_of(widths) + clock_width(lines) + bell_room() + SIDE_PAD
 }
 
 /// The battery button's width with `dock_battery_block` (a horizontal dock): the block, 32 wide, with the same room at its sides as
@@ -457,7 +461,7 @@ pub fn status_block_of(widths: &[f32]) -> f32 {
 /// A secondary monitor's right island: the clock and, when there is room, the bell. The tray strip, the network and the volume buttons
 /// and the separator after them stay on the primary monitor's. Dock units.
 pub fn right_width_secondary(clock_width: f32, bell: bool) -> f32 {
-    SIDE_PAD + clock_width + if bell { right_gap() + button_w() } else { 0.0 } + SIDE_PAD
+    SIDE_PAD + clock_width + if bell { bell_room() } else { 0.0 } + SIDE_PAD
 }
 
 /// The lengths along the edge of a secondary monitor's left and right island, with the search as `search` and with the bell or

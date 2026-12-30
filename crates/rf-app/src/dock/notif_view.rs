@@ -70,6 +70,8 @@ fn icon_key(app_id: &str, px_size: u32) -> String {
 }
 
 pub struct NotifView {
+    /// The calendar under the list, in this fork's W11 Dock: Windows 11 shows both in one column from the clock.
+    calendar: Entity<super::cal_view::CalView>,
     hwnd: isize,
     popup: Option<PopupGlass>,
     _watch: Option<Task<()>>,
@@ -121,6 +123,11 @@ enum Gone {
 impl NotifView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         NotifView {
+            calendar: cx.new(|cx| {
+                let mut c = super::cal_view::CalView::new(window, cx);
+                c.part = true;
+                c
+            }),
             hwnd: crate::look::window::hwnd_of(window),
             popup: None,
             _watch: None,
@@ -166,7 +173,14 @@ impl NotifView {
 
     /// The window's height now, logical px.
     pub fn height(&self, cx: &App) -> f32 {
-        notif_model::height(self.content(cx))
+        let list = notif_model::height(self.content(cx));
+        if !with_calendar() {
+            return list;
+        }
+        // (on a low screen the list gives way: it scrolls)
+        let room = super::host::monitor_work(cx).map_or(f32::MAX, |(scale, work)| work.height() as f32 / scale.max(0.1) - 24.0);
+        let calendar = super::cal_view::part_height();
+        calendar + list.min(room - calendar).max(LIST_MIN)
     }
 
     fn refit(&mut self, cx: &mut Context<Self>) {
@@ -176,7 +190,7 @@ impl NotifView {
         let h = self.height(cx);
         if (h - self.reported).abs() > 0.5 {
             self.reported = h;
-            super::panel::relayout_sized(super::panel::NOTIFICATIONS, (WIDTH, h), cx);
+            super::panel::relayout_sized(super::panel::NOTIFICATIONS, (width(), h), cx);
         }
     }
 
@@ -189,7 +203,10 @@ impl NotifView {
     // ------------------------------------------------------------------ opening and closing (called by panel.rs)
 
     /// About to be shown: start the reader and begin easing in.
-    pub fn on_open(&mut self, _dark: bool, _window: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_open(&mut self, dark: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if with_calendar() {
+            self.calendar.update(cx, |c, cx| c.on_open(dark, window, cx));
+        }
         self.shown = true;
         self.closing = false;
         self.anim = Some((Instant::now(), true));
@@ -248,7 +265,8 @@ impl NotifView {
     }
 
     /// Hidden: the glass comes off, the reader ends and the user's texts are dropped. The count was told to the dot at each reading.
-    pub fn on_hidden(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_hidden(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.calendar.update(cx, |c, cx| c.on_hidden(window, cx));
         let scale = cx.try_global::<Env>().map_or(1.0, |e| e.scale);
         let px_size = (ICON * scale.max(1.0)).ceil() as u32;
         let keep: HashSet<String> = self
@@ -795,6 +813,15 @@ impl Render for NotifView {
         self.snapshot = snap;
 
         let body = v_flex().size_full().p(px(notif_model::PAD)).gap(px(notif_model::GAP)).opacity(frame.opacity).mt(px(frame.drop_px)).child(header).child(content);
+        let body = if with_calendar() {
+            v_flex()
+                .size_full()
+                .child(div().flex_1().min_h_0().child(body))
+                .child(div().h(px(1.)).flex_shrink_0().bg(pal.separator().hsla()))
+                .child(div().h(px(super::cal_view::part_height())).flex_shrink_0().opacity(frame.opacity).child(self.calendar.clone()))
+        } else {
+            body
+        };
         let font = super::host::dock_font(cx);
         div()
             .id("notifications-panel")
@@ -845,6 +872,19 @@ impl Render for NotifView {
             .into_any_element()
     }
 }
+
+/// Whether the calendar stands under the notifications: with this fork's W11 Dock.
+pub fn with_calendar() -> bool {
+    rf_win::dock::tray_strip::windows_side()
+}
+
+/// The panel's width: the calendar's when it is in it.
+pub fn width() -> f32 {
+    if with_calendar() { super::cal_view::WIDTH } else { WIDTH }
+}
+
+/// What the list keeps on the lowest screen: its heading and one notification.
+const LIST_MIN: f32 = 150.0;
 
 /// The window to bring forward for a notification of `app_id`: the first (frontmost) window of the running app with that id.
 fn window_of(groups: &[(String, Vec<rf_win::tasklist::Task>)], app_id: &str) -> Option<isize> {

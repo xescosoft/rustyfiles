@@ -62,9 +62,27 @@ pub(super) fn panel_symbol(icon: L, size: f32, color: Hsla) -> AnyElement {
     }
 }
 
-/// The bell's mark while there are notifications.
-pub(super) fn dot(accent: Hsla, k: f32) -> AnyElement {
-    div().absolute().top(px(6. * k)).right(px(4. * k)).size(px(7. * k)).rounded_full().bg(accent).into_any_element()
+/// How wide a button of the bar is, dock units: Windows 11's gives the language's name and the battery more room than the other symbols.
+pub(super) fn width(which: rf_win::dock::status_order::Status) -> f32 {
+    use rf_win::dock::status_order::Status;
+    match which {
+        Status::Language => 45.,
+        Status::Battery => 32.,
+        _ => super::plan::button_w(),
+    }
+}
+
+/// The font of the clock and the language: Windows 11 writes its taskbar with the cut of its own font made for small text, a little wider
+/// and lower than the one for text. `None` where the user has another font, and on a Windows without it (10).
+pub(super) fn font(cx: &App) -> Option<SharedString> {
+    const SMALL: &str = "Segoe UI Variable Small";
+    static THERE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let own = super::host::dock_font(cx).is_some_and(|f| !f.starts_with("Segoe UI"));
+    if own || !rf_win::dock::tray_strip::windows_side() {
+        return None;
+    }
+    let system = cx.text_system();
+    THERE.get_or_init(|| system.get_font_for_id(system.resolve_font(&gpui::font(SMALL))).is_some_and(|f| f.family.as_str() == SMALL)).then(|| SMALL.into())
 }
 
 /// The bar's own colour, dark or light: nearly black, or a light grey, where the theme's cards (its menus' colour) are lighter.

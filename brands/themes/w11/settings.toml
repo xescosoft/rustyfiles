@@ -59,6 +59,7 @@ dock_hide_recycle_bin = true          # Windows 11's taskbar has no Recycle Bin
 dock_hide_downloads = true            # nor a Downloads folder
 dock_show_desktop = true              # "Show desktop" strip in the right corner
 dock_tray_chevron_left = true         # the hidden-icons arrow left of the tray icons
+dock_status_hidden = ["security"]     # Windows Security is among the hidden icons, not on the bar
 dock_clock_hide_date = false          # time over date at the right
 dock_clock_seconds = false            # no seconds
 dock_battery_w11 = true               # the battery filled as far as its level, coloured by its state

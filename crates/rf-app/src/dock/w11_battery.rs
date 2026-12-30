@@ -3,17 +3,17 @@
 //! picture or font of Microsoft's is in it.
 
 use gpui::*;
-use rf_ui::{Icon, IconName as L};
 use rf_win::sysstatus::power::BatterySnapshot;
 
 use super::cc_model::{BatteryTone, battery_tone};
 use super::look::Tint;
 
-/// The body in dock units, its tip apart. The whole symbol fits the other symbols' button.
-const W: f32 = 22.;
-const H: f32 = 12.;
+/// The body in dock units, its tip apart, and the room above it for the bolt, which stands out at the top.
+const W: f32 = 19.;
+const H: f32 = 10.;
+const ABOVE: f32 = 3.;
 /// Between the body's edge and the fill.
-const INSET: f32 = 2.5;
+const INSET: f32 = 2.;
 
 /// How wide the fill is: from its first percent on there is something to see.
 fn fill_width(percent: Option<u8>) -> f32 {
@@ -24,48 +24,66 @@ fn fill_width(percent: Option<u8>) -> f32 {
     }
 }
 
-/// The fill's colour on the dark and on the light dock; `None`: the text's.
+/// The fill's colour on the dark and on the light dock; `None`: the text's. Green as long as it is plugged in, also when it is full.
 fn colours(s: &BatterySnapshot) -> Option<(u32, u32)> {
     match battery_tone(s) {
-        BatteryTone::Charging => Some((0x2fa84f, 0x55c26a)),
+        _ if s.charging || s.on_ac => Some((0x9fd89f, 0x107c10)),
         BatteryTone::Critical => Some((0xf0504a, 0xc42b1c)),
         BatteryTone::Low => Some((0xffc83d, 0xe0a100)),
-        BatteryTone::Plain if s.saver => Some((0xffc83d, 0xe0a100)),
-        BatteryTone::Plain => None,
+        _ if s.saver => Some((0xffc83d, 0xe0a100)),
+        _ => None,
     }
 }
 
-/// `mix`: from the dark dock (0) to the light one (1), as the palette's.
-pub(super) fn symbol(s: &BatterySnapshot, text: Hsla, mix: f32, k: f32, bolt: impl FnOnce(Hsla, f32) -> AnyElement) -> AnyElement {
-    let fill = colours(s).map_or(text, |(dark, light)| Tint::mix(Tint::new(dark, 1.), Tint::new(light, 1.), mix).hsla());
-    // (over a fill in the text's own colour the plug takes the opposite one: `mix` can say dark over a bar of a light colour)
-    let ink = Tint::new(if text.l > 0.5 { 0x101010 } else { 0xffffff }, 1.).hsla();
-    let mark = if s.charging {
-        Some(bolt(text, 10. * k))
-    } else if s.on_ac {
-        let over_fill = s.percent.is_some_and(|p| p >= 65);
-        Some(Icon::new(L::Plug).size(px(8. * k)).text_color(if over_fill { ink } else { text }).into_any_element())
-    } else {
-        None
-    };
+pub(super) fn symbol(s: &BatterySnapshot, text: Hsla, k: f32) -> AnyElement {
+    // (told from the text: the palette can say dark over a bar of a light colour)
+    let on_dark = text.l > 0.5;
+    let fill = colours(s).map_or(text, |(dark, light)| Tint::new(if on_dark { dark } else { light }, 1.).hsla());
+    // (the bar's own colour, for the gap around the bolt)
+    let bar = Tint::new(super::w11_side::bar(on_dark), 1.).hsla();
     div()
-        .flex()
-        .items_center()
-        .gap(px(0.75 * k))
+        .relative()
+        .w(px((W + 1.) * k))
+        .h(px((H + 2. * ABOVE) * k))
         .child(
             div()
-                .relative()
+                .absolute()
+                .left_0()
+                .top(px(ABOVE * k))
                 .w(px(W * k))
                 .h(px(H * k))
-                .rounded(px(3.5 * k))
-                .border(px((1.2 * k).max(1.)))
+                .rounded(px(3. * k))
+                .border(px(k.max(1.)))
                 .border_color(text)
                 // (measured from inside the border)
-                .child(div().absolute().left(px((INSET - 1.2) * k)).top(px((INSET - 1.2) * k)).w(px(fill_width(s.percent) * k)).h(px((H - 2. * INSET) * k)).rounded(px(1.5 * k)).bg(fill))
-                .children(mark.map(|m| div().absolute().inset_0().flex().items_center().justify_center().child(m))),
+                .child(div().absolute().left(px((INSET - 1.) * k)).top(px((INSET - 1.) * k)).w(px(fill_width(s.percent) * k)).h(px((H - 2. * INSET) * k)).rounded(px(1. * k)).bg(fill)),
         )
-        .child(div().w(px(1.75 * k)).h(px(5. * k)).rounded(px(1. * k)).bg(text))
+        .child(div().absolute().left(px(W * k)).top(px((ABOVE + 3.) * k)).w(px(1. * k)).h(px(4. * k)).rounded_r(px(1. * k)).bg(text))
+        .children((s.charging || s.on_ac).then(|| bolt(text, bar, k)))
         .into_any_element()
+}
+
+/// The bolt over the body's upper half, with a thin gap around it in the bar's colour.
+fn bolt(color: Hsla, gap: Hsla, k: f32) -> AnyElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            const BOLT: [(f32, f32); 7] = [(3.1, 0.), (3.1, 3.), (5., 3.), (5., 3.9), (2.9, 8.), (2., 8.), (2., 5.)];
+            const LEFT: (f32, f32) = (0., 4.6);
+            let pts: Vec<Point<Pixels>> =
+                BOLT.iter().chain(std::iter::once(&LEFT)).map(|&(x, y)| bounds.origin + point(px((x + 7.) * k), px(y * k))).collect();
+            let edge = PathBuilder::stroke(px(2.4 * k));
+            for (mut path, color) in [(edge, gap), (PathBuilder::fill(), color)] {
+                path.add_polygon(&pts, true);
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
 }
 
 #[cfg(test)]
@@ -93,6 +111,6 @@ mod tests {
         let saver = colours(&BatterySnapshot { saver: true, ..at(60) });
         assert_eq!(saver, colours(&at(20)));
         assert!(charging != saver && charging != colours(&at(5)) && saver != colours(&at(5)));
-        assert_eq!(colours(&BatterySnapshot { on_ac: true, ..at(5) }), None, "plugged in it is not running out");
+        assert_eq!(colours(&BatterySnapshot { on_ac: true, ..at(100) }), charging, "full and plugged in is green too, as in Windows");
     }
 }

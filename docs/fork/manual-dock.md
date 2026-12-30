@@ -125,7 +125,7 @@ Són les icones petites dels programes que treballen en segon pla. Les que no hi
 
 ### Rellotge i calendari
 
-Mostra l'hora i la data. Si hi feu clic, s'obre el calendari.
+Mostra l'hora i la data. Si hi feu clic, s'obre el calendari. Amb **Dock com el de Windows 11**, s'obren les notificacions amb el calendari a sota.
 
 ### Configuració ràpida (centre de control)
 
@@ -141,7 +141,8 @@ Feu clic al símbol de **xarxa** o de **volum**. S'obre un tauler amb:
 
 ### Notificacions
 
-La **campana** obre la llista d'avisos, agrupats per aplicació. Un número a la campana indica quants n'hi ha. Si el tauler demana permís, el botó us porta a la pàgina de privadesa de Windows.
+La **campana** obre la llista d'avisos, agrupats per aplicació. Un número a la campana indica quants n'hi ha. Amb **Dock com el de Windows 11** no
+hi ha campana: s'obren des del rellotge o amb Windows+N. Si el tauler demana permís, el botó us porta a la pàgina de privadesa de Windows.
 
 ### Escriptori
 
@@ -201,7 +202,7 @@ Feu clic al rellotge. Podeu passar al mes anterior o següent, i tornar amb **Ve
 
 ### Esborrar notificacions
 
-Feu clic a la campana. Feu servir la **x** d'un avís o **Esborra-ho tot**.
+Feu clic a la campana (o al rellotge, amb **Dock com el de Windows 11**). Feu servir la **x** d'un avís o **Esborra-ho tot**.
 
 ### Reiniciar o apagar
 
@@ -238,7 +239,9 @@ Si teniu al davant un programa obert com a administrador, algunes dreceres poden
 La manera ràpida: premeu el botó de dalt a l'esquerra de la finestra i trieu el que vulgueu. Cada cosa va per separat i, en desactivar-la, tornen
 els vostres ajustos:
 
-- **Dock com el de Windows 11**: barra plana, icones centrades, costat dret compacte i quatre quadrats blaus a l'Inici. No engega el Dock.
+- **Dock com el de Windows 11**: barra plana, icones centrades, costat dret com el de Windows, notificacions i calendari en una sola columna
+  i quatre quadrats blaus a l'Inici. L'escut de Seguretat de Windows queda amagat: es torna a mostrar amb un clic dret a la dreta del Dock.
+  No engega el Dock. Si ja el teníeu activat, desactiveu-lo i torneu-lo a activar perquè amagui l'escut.
 - **Estil original**: l'aspecte i la distribució de rustyfiles, amb els vostres ajustos. És el que hi ha en una instal·lació nova.
 - **Estil Xescosoft**: l'original amb les nostres millores. Progrés en finestra a part, preguntes més clares, botó d'Inici blanc i panells del
   Dock amb les vores arrodonides.
