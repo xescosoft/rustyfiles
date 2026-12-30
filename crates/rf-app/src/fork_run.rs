@@ -437,6 +437,19 @@ pub(crate) fn styled(cx: &App) -> bool {
     look_on(cx.global::<Settings>()).is_some()
 }
 
+/// The parts of the Dock that the W11 style draws as Windows 11's own.
+pub(crate) fn windows_parts(s: &Settings) -> bool {
+    s.w11_look >= W11_FILES
+}
+
+/// Windows 11's round corners and narrow panel of hidden icons: with the W11 style and with the Xescosoft one.
+pub(crate) fn windows_corners(s: &Settings) -> bool {
+    windows_parts(s) || s.xescosoft_look
+}
+
+/// [`windows_corners`] for where the settings are not at hand; `settings::apply_side_effects` keeps it.
+pub(crate) static ROUND_PANELS: AtomicBool = AtomicBool::new(false);
+
 /// The Start button's picture. The blue squares come with the Dock like Windows 11's; the Xescosoft style keeps the original's white
 /// one there. A picture the user picked is always theirs.
 pub(crate) fn start_picture(s: &Settings) -> &str {

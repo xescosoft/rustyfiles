@@ -517,11 +517,18 @@ pub struct OvfLimits {
     /// the cells keep their size and their places, and more icons make the panel HIGHER (the icons' size is fixed,
     /// the height grows with their number).
     pub min_w: f32,
+    /// This fork, with its styles: the most icons in a row, whatever the island's width (0: as above). Fewer icons, a narrower panel.
+    pub per_row: usize,
 }
 
 impl OvfLimits {
     /// No limit: the panel is as large as its icons want (what the plain functions below use).
-    pub const UNBOUNDED: OvfLimits = OvfLimits { max_w: f32::MAX, max_h: f32::MAX, min_w: 0.0 };
+    pub const UNBOUNDED: OvfLimits = OvfLimits { max_w: f32::MAX, max_h: f32::MAX, min_w: 0.0, per_row: 0 };
+
+    /// Windows' own panel: at most `n` icons in a row.
+    pub fn rows_of(self, n: usize) -> OvfLimits {
+        OvfLimits { min_w: 0.0, per_row: n, ..self }
+    }
 
     /// The same limits for a panel that is at least `w` wide (never more than the most it may be).
     pub fn at_least(self, w: f32) -> OvfLimits {
@@ -536,7 +543,7 @@ impl OvfLimits {
     /// For a monitor whose work area is `work_w` x `work_h` logical px: nine tenths of the width and three quarters of the height, so
     /// that the island, the gap above it and a margin at the top of the screen are never covered.
     pub fn for_work(work_w: f32, work_h: f32) -> OvfLimits {
-        OvfLimits { max_w: (work_w * 0.9).max(OVF_CELL + 2.0 * OVF_PAD), max_h: (work_h * 0.75).max(OVF_CELL + 2.0 * OVF_PAD), min_w: 0.0 }
+        OvfLimits { max_w: (work_w * 0.9).max(OVF_CELL + 2.0 * OVF_PAD), max_h: (work_h * 0.75).max(OVF_CELL + 2.0 * OVF_PAD), min_w: 0.0, per_row: 0 }
     }
 
     fn max_cols(self) -> usize {
@@ -572,7 +579,7 @@ pub fn ovf_grid(count: usize, limits: OvfLimits) -> OvfGrid {
     }
     let (max_cols, max_rows) = (limits.max_cols(), limits.max_rows());
     // a panel with a least width: its columns are the width's, the rows are the count's (it widens only when the rows do not fit)
-    let fixed = limits.fixed_cols();
+    let fixed = if limits.per_row > 0 { limits.per_row.min(count).min(max_cols) } else { limits.fixed_cols() };
     let (base_rows, base_cols) = if fixed > 0 {
         (count.div_ceil(fixed), fixed)
     } else {
@@ -1647,6 +1654,14 @@ mod tests {
     #[test]
     fn asking_for_no_window_gives_no_keyboard() {
         assert!(!take_keyboard(0));
+    }
+
+    /// This fork's styles: four to a row whatever the island's width, and no wider than its icons.
+    #[test]
+    fn a_windows_panel_has_four_icons_to_a_row() {
+        let l = OvfLimits::for_work(2560.0, 1392.0).at_least(300.0).rows_of(4);
+        assert_eq!([1, 3, 4, 5, 12].map(|n| { let g = ovf_grid(n, l); (g.cols, g.rows, g.shown) }), [(1, 1, 1), (3, 1, 3), (4, 1, 4), (4, 2, 5), (4, 3, 12)]);
+        assert_eq!(ovf_size_in(12, l), (2.0 * OVF_PAD + 4.0 * OVF_CELL, 2.0 * OVF_PAD + 3.0 * OVF_CELL));
     }
 
     #[test]

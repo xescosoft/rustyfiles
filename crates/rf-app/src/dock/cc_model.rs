@@ -27,6 +27,12 @@ pub const MEDIA_H: f32 = 88.0;
 pub const SOUND_H: f32 = 72.0;
 pub const BRIGHTNESS_H: f32 = 72.0;
 pub const BOTTOM_H: f32 = 36.0;
+/// This fork, with the W11 style (`w11_centre.rs`): the grid's columns, a row of it with the names under the buttons, the room over it,
+/// and a slider's line.
+pub const GRID_COLS: usize = 3;
+pub const GRID_H: f32 = 86.0;
+pub const GRID_TOP: f32 = 8.0;
+pub const LINE_H: f32 = 36.0;
 /// A round button at the head of a slider (the speaker, the microphone, a display's number): what an item of a row that opens one
 /// item at a time is while it is not the open one.
 pub const HEAD: f32 = 28.0;
@@ -151,10 +157,16 @@ pub struct Shown {
     pub brightness: usize,
     /// What is opened out, and how many rows it has; `None` while nothing is.
     pub detail: Option<(Detail, usize)>,
+    /// This fork, with the W11 style: how many buttons its grid has. `None`: the panel is the original's.
+    pub windows: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Section {
+    /// The W11 style's grid of buttons (its rows), and its lines for the sound and the brightness.
+    Grid(usize),
+    SoundLine,
+    BrightnessLine,
     InUse,
     /// The tiles, two to a row: the number of rows.
     Tiles(usize),
@@ -221,6 +233,18 @@ pub struct Layout {
 /// and in each the one that was pressed has the slider while the others are a round button ([`Swap`]). The quick buttons stand in
 /// the bottom row, in the room beside the panel's own three.
 fn base(s: &Shown) -> Vec<Section> {
+    if let Some(buttons) = s.windows {
+        return [
+            s.in_use.then_some(Section::InUse),
+            (buttons > 0).then(|| Section::Grid(buttons.div_ceil(GRID_COLS))),
+            s.media.then_some(Section::Media),
+            s.sound.then_some(Section::SoundLine),
+            (s.brightness > 0).then_some(Section::BrightnessLine),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+    }
     [
         s.in_use.then_some(Section::InUse),
         (s.tiles > 0).then(|| Section::Tiles(s.tiles.div_ceil(2))),
@@ -245,6 +269,14 @@ fn base(s: &Shown) -> Vec<Section> {
 /// not laid out.
 pub fn layout(s: &Shown) -> Layout {
     let mut all = base(s);
+    if s.windows.is_some() {
+        // (a list takes the whole panel, over its foot)
+        let after = vec![Section::Bottom];
+        let Some((kind, rows)) = s.detail else { return Layout { before: all, area: None, after } };
+        let room = all.iter().map(section_height).sum::<f32>() + GAP * all.len().saturating_sub(1) as f32;
+        let area = Area { kind, height: room.max(detail_height(rows.min(DETAIL_USABLE_ROWS))), covered: all, room, upwards: true };
+        return Layout { before: Vec::new(), area: Some(area), after };
+    }
     let owner = s.detail.and_then(|(d, rows)| {
         // (the outputs and the inputs both open out of the sound card, which has the speaker and the microphone)
         let at = all.iter().position(|sec| if d.upwards() { *sec == Section::Sound } else { matches!(sec, Section::Tiles(_)) })?;
@@ -281,6 +313,8 @@ pub fn section_height(s: &Section) -> f32 {
         Section::Sound => SOUND_H,
         Section::Brightness(_) => BRIGHTNESS_H,
         Section::Bottom => BOTTOM_H,
+        Section::Grid(rows) => GRID_TOP + *rows as f32 * GRID_H,
+        Section::SoundLine | Section::BrightnessLine => LINE_H,
     }
 }
 
@@ -1372,7 +1406,7 @@ mod tests {
     fn a_detail_has_its_place_on_every_machine() {
         for bits in 0u32..(1 << 8) {
             let on = |bit: u32| bits & (1 << bit) != 0;
-            let base = Shown { tiles: [0, 1, 2, 3][(bits & 3) as usize], media: on(2), sound: on(3), brightness: [0, 1, 2, 4][((bits >> 6) & 3) as usize] * usize::from(on(4)), in_use: on(5), detail: None };
+            let base = Shown { tiles: [0, 1, 2, 3][(bits & 3) as usize], media: on(2), sound: on(3), brightness: [0, 1, 2, 4][((bits >> 6) & 3) as usize] * usize::from(on(4)), in_use: on(5), detail: None, windows: None };
             for d in [Detail::Outputs, Detail::Inputs, Detail::Wifi, Detail::Bluetooth, Detail::Network] {
                 for rows in [1usize, 2, 6, 30] {
                     let open = Shown { detail: Some((d, rows)), ..base };
@@ -1433,6 +1467,19 @@ mod tests {
         u.go(false, end, false);
         assert_eq!(u.host_height(&list, true, end), height(&base));
         assert_eq!(u.host_height(&list, false, end), height(&base));
+    }
+
+    /// The W11 style: the grid follows the number of buttons, and a list takes its place without the panel changing its height.
+    #[test]
+    fn windows_panel_keeps_its_height_under_a_list() {
+        let all = Shown { sound: true, brightness: 2, windows: Some(8), ..Default::default() };
+        assert_eq!(sections(&all), vec![Section::Grid(3), Section::SoundLine, Section::BrightnessLine, Section::Bottom]);
+        for d in [Detail::Wifi, Detail::Outputs, Detail::Mixer] {
+            assert_eq!(height(&Shown { detail: Some((d, 20)), ..all }), height(&all));
+        }
+        // with next to nothing to cover it grows as tall as a list needs
+        let bare = Shown { windows: Some(0), sound: true, ..Default::default() };
+        assert!(height(&Shown { detail: Some((Detail::Outputs, 3)), ..bare }) > height(&bare));
     }
 
     #[test]
@@ -1548,7 +1595,7 @@ mod tests {
 
     #[test]
     fn the_sections_stand_in_their_order_and_a_list_of_devices_covers_all_that_is_above_the_sound_card() {
-        let all = Shown { in_use: true, tiles: 3, media: true, sound: true, brightness: 4, detail: None };
+        let all = Shown { in_use: true, tiles: 3, media: true, sound: true, brightness: 4, detail: None, windows: None };
         assert_eq!(sections(&all), vec![Section::InUse, Section::Tiles(2), Section::Media, Section::Sound, Section::Brightness(4), Section::Bottom]);
         // one card for the speaker and the microphone, one for the displays however many: the panel is no taller for them
         assert_eq!(height(&all), 2.0 * PAD + IN_USE_H + 2.0 * TILE_H + GAP + MEDIA_H + SOUND_H + BRIGHTNESS_H + BOTTOM_H + 5.0 * GAP);

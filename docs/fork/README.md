@@ -14,6 +14,6 @@ El repositori és públic: no posar-hi contrasenyes, claus, dades personals ni i
 - [Manual del Dock](manual-dock.md): per a usuaris.
 - [Dock a Windows 11 i 10](dock-windows.md): què funciona a cada un, problemes i llista de proves.
 - [Provar a Windows 10](provar-windows-10.md): màquina virtual pas a pas.
-- [Estils W11 i Familiar, i Dock com el de Windows 11](../../brands/themes/w11/NOTES.md).
+- [Estils Xescosoft, W11 i Familiar, i Dock com el de Windows 11](../../brands/themes/w11/NOTES.md).
 
 Cada document nou s'afegeix a aquesta llista.

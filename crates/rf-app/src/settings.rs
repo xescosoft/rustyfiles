@@ -26,6 +26,7 @@ impl SettingsExt for Settings {
     fn apply_side_effects(&self) {
         REMOTE_LIGHT.store(self.remote_light, Ordering::Relaxed);
         W11_LOOK.store(self.w11_look, Ordering::Relaxed);
+        crate::fork_run::ROUND_PANELS.store(crate::fork_run::windows_corners(self), Ordering::Relaxed);
         rf_core::history::HOME_AS_THIS_PC.store(self.home_as_this_pc, Ordering::Relaxed);
         rf_win::dock::layout::set_radius(self.dock_corner_radius as f32);
         rf_win::dock::layout::set_edge_gap(self.dock_edge_gap as f32);

@@ -186,17 +186,32 @@ impl PopupGlass {
     /// [`start_panel`](Self::start_panel) for a popup of the dock: with "Flat background" on there is no glass, the popup keeps its
     /// solid fill ([`dock_panel_fill`]).
     pub fn start_dock_panel(hwnd: isize, dark: bool) -> PopupGlass {
+        Self::windows_corners(hwnd);
         Self::flat_or(hwnd, || Self::start_panel(hwnd, dark))
     }
 
     /// [`start_panel_thin_rim`](Self::start_panel_thin_rim) for a popup of the dock, see [`start_dock_panel`](Self::start_dock_panel).
     pub fn start_dock_panel_thin_rim(hwnd: isize, dark: bool, rim_cap: f32) -> PopupGlass {
+        Self::windows_corners(hwnd);
         Self::flat_or(hwnd, || Self::start_panel_thin_rim(hwnd, dark, rim_cap))
     }
 
     /// [`start_panel_shaped`](Self::start_panel_shaped) for a popup of the dock, see [`start_dock_panel`](Self::start_dock_panel).
     pub fn start_dock_panel_shaped(hwnd: isize, dark: bool, shape: [f32; 4], radius_px: f32) -> PopupGlass {
         Self::flat_or(hwnd, || Self::start_panel_shaped(hwnd, dark, shape, radius_px))
+    }
+
+    /// This fork's styles: a panel of the dock without glass has Windows 11's round corners. (The window is kept between openings, so
+    /// they are taken off again once the style is.)
+    fn windows_corners(hwnd: isize) {
+        if hwnd == 0 {
+            return;
+        }
+        if crate::fork_run::ROUND_PANELS.load(std::sync::atomic::Ordering::Relaxed) {
+            rf_win::window::set_round_corners(hwnd);
+        } else {
+            rf_win::window::set_system_corners(hwnd);
+        }
     }
 
     fn flat_or(hwnd: isize, glassy: impl FnOnce() -> PopupGlass) -> PopupGlass {

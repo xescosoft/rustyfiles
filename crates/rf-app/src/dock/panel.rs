@@ -680,6 +680,7 @@ fn open_panel(id: PanelId, cx: &mut App) {
         Some(cfg) => placed(kind, glass, grow_host::panel_size(cfg, size), scale, side, work, true, cx),
         None => placed(kind, glass, size, scale, side, work, false, cx),
     };
+    let panel_rect = if id == OVERFLOW && host::dock_edge(cx) == rf_win::dock::layout::DockEdge::Bottom { super::tray_strip::over_chevron(panel_rect, work, cx) } else { panel_rect };
     // pressed again while the panel shrinks back into its island: the motion turns round and the panel keeps what it shows
     let reversal = grow_cfg.is_some() && grow_host::is_closing(id, cx);
     let grown = grow_cfg.and_then(|cfg| grow_host::prepare(grow_host::Prep { id, cfg, side, island_glass: glass, panel: panel_rect, hwnd, island: island.clone(), dark, scale }, cx));
@@ -735,6 +736,7 @@ fn open_panel(id: PanelId, cx: &mut App) {
     // the rectangle again: opening may have changed what the panel wants to show (its height)
     let size = hooks.size(cx);
     let panel_rect = placed(kind, glass, grow_cfg.map_or(size, |cfg| grow_host::panel_size(cfg, size)), scale, side, work, grow_cfg.is_some(), cx);
+    let panel_rect = if id == OVERFLOW && host::dock_edge(cx) == rf_win::dock::layout::DockEdge::Bottom { super::tray_strip::over_chevron(panel_rect, work, cx) } else { panel_rect };
     let grown = grow_cfg.and_then(|cfg| grow_host::prepare(grow_host::Prep { id, cfg, side, island_glass: glass, panel: panel_rect, hwnd, island: island.clone(), dark, scale }, cx));
     let rect = grown.unwrap_or(panel_rect);
     {
@@ -870,6 +872,7 @@ fn refit(id: PanelId, size: Option<(f32, f32)>, cx: &mut App) {
         return;
     }
     let panel_rect = placed(kind, glass, grow_cfg.map_or(size, |cfg| grow_host::panel_size(cfg, size)), scale, side, work, grow_cfg.is_some(), cx);
+    let panel_rect = if id == OVERFLOW && host::dock_edge(cx) == rf_win::dock::layout::DockEdge::Bottom { super::tray_strip::over_chevron(panel_rect, work, cx) } else { panel_rect };
     let grown = grow_cfg.and_then(|cfg| {
         let dark = panel(cx).is_none_or(|p| p.dark);
         grow_host::prepare(grow_host::Prep { id, cfg, side, island_glass: glass, panel: panel_rect, hwnd, island, dark, scale }, cx)

@@ -7,6 +7,7 @@ Tema perquè qui ve de Windows 11 s'hi trobi com a casa.
 | `theme.toml` | Carpeta de tema: colors clar i fosc, tipografia i aparença. S'instal·la com a `themes\W11\`. |
 | `start.svg` | Quatre quadrats blaus per al botó d'Inici del Dock. Dibuixats per nosaltres. |
 | `settings.toml` | Ajustos de finestra i Dock. Els apliquen dos interruptors separats, «Estil W11» i «Dock com el de Windows 11» (els `dock_`), a `crates/rf-app/src/fork_run.rs`. En apagar-se tornen els valors de l'usuari. No engega el Dock. |
+| `../xescosoft/settings.toml` | L'«Estil Xescosoft»: l'aspecte original amb les nostres millores. Sense carpeta de tema ni colors propis. |
 | `../familiar/settings.toml` | L'«Estil Familiar»: els mateixos colors i mides, amb les icones del programa. |
 | `crates/rf-app/src/fork_search.rs` | Camp de cerca i «Aquest equip». |
 
@@ -15,6 +16,26 @@ vénen apagats i es veu l'aspecte del programa original.
 
 Va dins del programa, i per tant de l'instal·lador de cada marca. **Actualitzar no canvia mai l'aspecte**, tret del logo que la 1.3.5.1 posava a l'Inici, que passa a ser els quatre quadrats. Si es canvia `theme.toml` o la
 part de finestra de `settings.toml`, cal pujar `EDITION` a `fork_run.rs`: qui ja té l'estil activat veu un avís que hi ha novetats.
+
+## Els estils
+
+Un sol estil actiu alhora. L'original és no tenir-ne cap: res del que hi ha aquí no el canvia.
+
+| | Original | Xescosoft | W11 | Familiar |
+|---|---|---|---|---|
+| Colors | els de l'usuari | els de l'usuari | W11 | W11 |
+| Icones | del programa | del programa | de Windows, també a Xarxa | del programa |
+| Progrés | on digui l'usuari | finestra a part | finestra a part | on digui l'usuari |
+| Noms que ja existeixen | diàleg original | diàleg original | com el de Windows 11 | diàleg original |
+| El mateix en enganxar des d'un altre equip | botons originals | una resposta per fila | una resposta per fila, com Windows 11 | una resposta per fila |
+| Botó d'Inici, amb «Dock com el de Windows 11» | quadrats blaus | blanc, l'original | quadrats blaus | quadrats blaus |
+| Icones ocultes del Dock | originals | 4 per fila, vores rodones | 4 per fila, vores rodones | originals |
+| Centre de control | original | original | com el de Windows 11 | original |
+
+A tots, la pregunta diu si s'està copiant o movent.
+
+**Afegir-ne un:** una carpeta a `brands/themes` amb `settings.toml` (i `theme.toml` si té colors), una línia a cada `match` de `Look` a
+`fork_run.rs`, i el nom i la descripció a `Texts`. En canviar d'estil tornen sols els valors de l'usuari.
 
 ## Origen dels colors
 
@@ -44,6 +65,10 @@ Cada valor porta la marca dins de `theme.toml`. No s'ha copiat cap icona, imatge
 | Paperera entre les carpetes fixades del lateral. És la del programa original, amb els seus ajustos. | `settings.toml` |
 | Fila triada sense barreta, i lateral gris en clar. | `folder_view.rs`, `recycle_view.rs`, `theme.rs` (`selected_place`) |
 | Mida de les carpetes, buida. | `folder_view.rs` |
+| Imatges de Windows per als equips, impressores i càmeres de Xarxa. Es demanen al Windows de l'usuari; no se'n distribueix cap. | `rf-app/src/fork_icons.rs` |
+| «Substitueix o omet fitxers», amb la comparació dels dos. | `rf-app/src/fork_conflict.rs` |
+| Centre de control en graella de tres, amb nom a sota i la bateria al peu. | `rf-app/src/dock/w11_centre.rs`, `cc_model.rs` |
+| Icones ocultes: 4 per fila, damunt de la fletxa. | `rf-app/src/dock/tray_strip.rs`, `rf-win/src/dock/tray_strip.rs` |
 | Bateria del Dock: s'omple segons la càrrega i pren color segons l'estat. Té interruptor propi (Dock i escriptori) i es pot fer servir sense l'estil. | `rf-app/src/dock/w11_battery.rs` |
 | Barra gairebé negra o clara, segons el tema; color propi si es vol (`dock_bar_color`). | `rf-app/src/dock/look.rs`, `w11_side.rs` |
 | Costat dret compacte, sense ratlles, amb els símbols de la lletra d'icones del Windows de l'usuari (no la distribuïm). | `rf-app/src/dock/w11_side.rs`, `plan.rs` |
@@ -59,7 +84,7 @@ No detecta programes com TeamViewer o AnyDesk, que mostren la sessió normal. Pe
 
 - La configuració és a baix del lateral, i hi ha els botons de tauler lateral i de tasques.
 - La barra del Dock és opaca, sense el Mica de Windows.
-- Inici, safata, calendari i centre de control són els del programa. No hi ha Vista de tasques ni ginys.
+- Inici i calendari són els del programa. El centre de control té més botons que el de Windows i el micròfon és dins de «Dispositius de sortida». No hi ha Vista de tasques ni ginys.
 
 ## Contrast (WCAG AA, calculat sobre els colors opacs)
 

@@ -519,7 +519,20 @@ pub fn overflow_rect(cx: &App) -> Option<Rect> {
 /// panel grows (a narrower panel left the grown glass empty at its left: a user's picture). In the monitor's logical px.
 fn panel_limits(st: &TrayState, cx: &App) -> ts::OvfLimits {
     let island = glass_and_unit(cx).zip(host::monitor_work(cx)).map_or(0.0, |((glass, _), (scale, _))| glass.width() as f32 / scale.max(0.01));
-    st.ovf.at_least(island)
+    if narrow_overflow(cx) { st.ovf.rows_of(4) } else { st.ovf.at_least(island) }
+}
+
+/// This fork's styles have the hidden icons as Windows 11 does: four to a row, over the chevron. A panel this narrow cannot grow out of
+/// the island, so it opens over it (`grow_host::config`).
+pub(super) fn narrow_overflow(cx: &App) -> bool {
+    cx.try_global::<crate::settings::Settings>().is_some_and(crate::fork_run::windows_corners)
+}
+
+/// `panel` moved to stand over the chevron, inside `work`: Windows' place for it.
+pub(super) fn over_chevron(panel: Rect, work: Rect, cx: &App) -> Rect {
+    let Some(chevron) = source_rect(Source::Chevron, cx).filter(|_| narrow_overflow(cx)) else { return panel };
+    let left = (chevron.left + (chevron.width() - panel.width()) / 2).clamp(work.left, (work.right - panel.width()).max(work.left));
+    Rect::from_xywh(left, panel.top, panel.width(), panel.height())
 }
 
 /// The click targets are larger than the visual strip cells and chevron.

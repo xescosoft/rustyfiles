@@ -36,6 +36,32 @@ pub(super) fn symbol(icon: L, size: f32, pal: Palette, k: f32) -> AnyElement {
     }
 }
 
+/// A symbol in the control centre of the W11 style: Windows' own where the font has it, else the program's.
+pub(super) fn panel_symbol(icon: L, size: f32, color: Hsla) -> AnyElement {
+    let own = glyph(icon).or_else(|| {
+        Some(match icon {
+            L::Bluetooth | L::BluetoothConnected => "\u{E702}",
+            L::Moon => "\u{E708}",
+            L::Plane => "\u{E709}",
+            L::Sun => "\u{E706}",
+            L::Mic => "\u{E720}",
+            L::MicOff => "\u{F781}",
+            L::Settings => "\u{E713}",
+            L::SlidersHorizontal => "\u{E70F}",
+            L::Projector => "\u{EBC6}",
+            L::ArrowLeft => "\u{E72B}",
+            L::ChevronRight => "\u{E76C}",
+            L::ChevronUp => "\u{E70E}",
+            L::ChevronDown => "\u{E70D}",
+            _ => return None,
+        })
+    });
+    match own {
+        Some(g) => div().text_color(color).child(crate::icons::windows_theme_glyph(g, px(size))).into_any_element(),
+        None => Icon::new(icon).size(px(size)).text_color(color).into_any_element(),
+    }
+}
+
 /// The bell's mark while there are notifications.
 pub(super) fn dot(accent: Hsla, k: f32) -> AnyElement {
     div().absolute().top(px(6. * k)).right(px(4. * k)).size(px(7. * k)).rounded_full().bg(accent).into_any_element()

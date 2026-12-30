@@ -95,6 +95,10 @@ use crate::glass_watch::{self, PopupGlass};
 use crate::t;
 use crate::theme::Palette as ThemePalette;
 
+// this fork: Windows 11's arrangement, with the W11 style
+#[path = "w11_centre.rs"]
+mod w11;
+
 /// The two sliders' ids (for the drag).
 const SL_VOLUME: usize = 0;
 const SL_MIC: usize = 2;
@@ -490,6 +494,10 @@ impl CcView {
     /// The side that has the slider: the one last pressed while it is there, else the one that is.
     fn sound_open(&self, cx: &App) -> Option<usize> {
         let sides = self.sound_sides(cx);
+        // (the W11 style has the speaker's slider alone; the microphone's is over its devices)
+        if w11::on(cx) && sides.contains(&0) {
+            return Some(0);
+        }
         let want = self.sound_swap.open();
         if sides.contains(&want) { Some(want) } else { sides.first().copied() }
     }
@@ -522,6 +530,7 @@ impl CcView {
                 let asking = 2 * usize::from(d == Detail::Wifi && self.wifi_asking.is_some());
                 (d, cc_model::detail_rows(d, audio.as_ref(), self.mic.as_ref(), wifi.as_ref(), bt.as_ref(), net.as_ref()) + mixer + asking)
             }),
+            windows: w11::on(cx).then(|| self.w11_count(cx)),
         }
     }
 
@@ -1427,6 +1436,7 @@ impl CcView {
     fn round_button(&self, id: impl Into<ElementId>, icon: L, size: f32, lit: bool, look: &Look, (focus, tip): (Option<&FocusHandle>, Option<&'static str>)) -> Stateful<Div> {
         let (hover, pressed) = (look.pal.hover_fill().hsla(), look.pal.pressed_fill().hsla());
         let glyph = if lit { look.on_accent } else { look.pal.text().hsla() };
+        let flat = look.windows;
         let ring = if lit { look.on_accent } else { look.accent };
         div()
             .id(id)
@@ -1435,15 +1445,15 @@ impl CcView {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .map(|d| if flat { d.rounded(px(4.)) } else { d.rounded_full() })
             .border_2()
             .border_color(transparent_black())
             .cursor_pointer()
             .when_some(focus, |d, f| d.track_focus(f).focus_visible(move |s| s.border_color(ring)))
             .when_some(tip, |d, tip| d.tooltip(move |_, cx| rf_ui::tooltip::label(tip, cx)))
             .when(lit, |d| d.bg(look.accent))
-            .when(!lit, |d| d.bg(look.pal.field_fill().hsla()).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed)))
-            .child(Icon::new(icon).size(px(size * 0.45)).text_color(glyph))
+            .when(!lit, |d| d.when(!flat, |d| d.bg(look.pal.field_fill().hsla())).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed)))
+            .child(if flat { super::w11_side::panel_symbol(icon, 16., glyph) } else { Icon::new(icon).size(px(size * 0.45)).text_color(glyph).into_any_element() })
     }
 
     fn card(&self, look: &Look) -> Div {
@@ -1696,7 +1706,8 @@ impl CcView {
         let bounds = Rc::new(Cell::new(Bounds::<Pixels>::default()));
         let probe = bounds.clone();
         let (b_down, b_drag) = (bounds.clone(), bounds);
-        let (track, lane) = crate::liquid::slider_parts(which + 40, group.clone(), &look.theme, width - 2.0 * crate::liquid::SL_BORDER, frac, dragging);
+        let inner_w = width - 2.0 * crate::liquid::SL_BORDER;
+        let (track, lane) = if look.windows { w11::slider_parts(&look.theme, inner_w, frac, dragging) } else { crate::liquid::slider_parts(which + 40, group.clone(), &look.theme, inner_w, frac, dragging) };
         let focus = self.stop("cc-slider", which, cx);
         let ring = look.accent;
         div()
@@ -1780,8 +1791,11 @@ impl CcView {
         words: Words,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let sides = self.sound_sides(cx);
+        let mut sides = self.sound_sides(cx);
         let open = self.sound_open(cx)?;
+        if look.windows {
+            sides.retain(|s| *s == open);
+        }
         let now = self.now_ms();
         let secondary = look.pal.text_secondary().hsla();
         let speaker = sysstate::audio(cx).unwrap_or_default();
@@ -1789,7 +1803,7 @@ impl CcView {
         // The row: each side is its round button, and the one that has the slider has it after the button. The two change places
         // by their widths (`cc_model::Swap`); what does not fit in an item's width is cut off, so a slider is seen coming and going.
         // (the row ends with the chevron of the devices, and before it the mixer's button where there is a speaker)
-        let has_mixer = sides.contains(&0);
+        let has_mixer = sides.contains(&0) && !look.windows;
         let ends = if has_mixer { 2.0 } else { 1.0 } * (cc_model::HEAD + cc_model::ROW_GAP);
         let inner_width = cc_model::card_inner_width(panel_width);
         let open_w = cc_model::open_width(sides.len(), inner_width - ends);
@@ -1819,7 +1833,7 @@ impl CcView {
         let (detail, list_tip) = if open == 0 { (Detail::Outputs, t!("Çıkış aygıtları")) } else { (Detail::Inputs, t!("Giriş aygıtları")) };
         let list_stop = self.stop("cc-devices", 0, cx);
         let chevron = self
-            .round_button("cc-devices", if self.is_open(detail) { L::ChevronDown } else { L::ChevronUp }, cc_model::HEAD, false, look, (Some(&list_stop), Some(list_tip)))
+            .round_button("cc-devices", if look.windows { L::ChevronRight } else if self.is_open(detail) { L::ChevronDown } else { L::ChevronUp }, cc_model::HEAD, false, look, (Some(&list_stop), Some(list_tip)))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_detail(detail, cx)));
         let name = if open == 0 {
             cc_model::sound_device_text(&speaker, words)
@@ -1828,6 +1842,9 @@ impl CcView {
         } else {
             mic.device.clone()
         };
+        if look.windows {
+            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row.child(chevron)).into_any_element());
+        }
         Some(
             self.card(look)
                 .flex_shrink_0()
@@ -1871,6 +1888,9 @@ impl CcView {
             let click: Option<RowClick> = (!d.default).then(|| Rc::new(move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| this.choose_input(&id, window, cx)) as RowClick);
             rows.push(self.detail_row(("cc-input", i), d.default.then_some(L::Check), d.name.clone(), None, None, look, click, cx));
         }
+        if look.windows {
+            rows.splice(0..0, self.w11_mic_row(look, cx));
+        }
         rows.push(self.detail_link("cc-mic-settings", t!("Ses ayarları"), "ms-settings:sound", look, cx));
         (self.detail_head(t!("Giriş aygıtları").to_string(), None, look, cx), rows)
     }
@@ -1893,7 +1913,8 @@ impl CcView {
             .px(px(8.))
             .items_center()
             .justify_between()
-            .child(div().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
+            .when(look.windows, |d| d.px_0().gap(px(8.)).child(self.w11_back(look, cx)))
+            .child(div().when(look.windows, |d| d.flex_1()).truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
             .children(switch)
             .into_any_element()
     }
@@ -1960,6 +1981,9 @@ impl CcView {
             let id = d.id.clone();
             let click: Option<RowClick> = (!d.default).then(|| Rc::new(move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| this.choose_output(&id, window, cx)) as RowClick);
             rows.push(self.detail_row(("cc-device", i), d.default.then_some(L::Check), d.name.clone(), None, None, look, click, cx));
+        }
+        if look.windows {
+            rows.extend(self.w11_sound_rows(look, cx));
         }
         rows.push(self.detail_link("cc-sound-settings", t!("Ses ayarları"), "ms-settings:sound", look, cx));
         (self.detail_head(t!("Çıkış aygıtları").to_string(), None, look, cx), rows)
@@ -2276,8 +2300,9 @@ impl CcView {
             Section::InUse => vec![self.render_in_use(look, words)],
             Section::Tiles(_) => self.render_tiles(look, words, cx),
             Section::Media => self.render_media(look, words, cx).into_iter().collect(),
-            Section::Sound => self.render_sound(panel_width, look, words, cx).into_iter().collect(),
-            Section::Brightness(_) => self.render_brightness(panel_width, look, cx).into_iter().collect(),
+            Section::Grid(_) => vec![self.w11_grid(look, words, cx)],
+            Section::Sound | Section::SoundLine => self.render_sound(panel_width, look, words, cx).into_iter().collect(),
+            Section::Brightness(_) | Section::BrightnessLine => self.render_brightness(panel_width, look, cx).into_iter().collect(),
             Section::Bottom => vec![self.render_bottom(panel_width, look, words, cx)],
             Section::Detail(..) => Vec::new(),
         }
@@ -2329,6 +2354,7 @@ impl CcView {
             Detail::Network => self.detail_network(look, words, cx),
         };
         self.card(look)
+            .when(look.windows, |d| d.bg(transparent_black()))
             .h(px(height))
             .flex_shrink_0()
             .p(px(cc_model::DETAIL_PAD))
@@ -2375,7 +2401,7 @@ impl CcView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_full()
+                    .map(|d| if look.windows { d.rounded(px(4.)) } else { d.rounded_full() })
                     .border_2()
                     .border_color(transparent_black())
                     .cursor_pointer()
@@ -2389,13 +2415,16 @@ impl CcView {
                     .on_click(cx.listener(move |this, _, _, cx| this.press_screen(i, cx)))
                     .into_any_element()
             } else {
-                div().size(px(cc_model::HEAD)).flex_shrink_0().flex().items_center().justify_center().child(Icon::new(L::Sun).size(icon::MD).text_color(look.pal.text().hsla())).into_any_element()
+                div().size(px(cc_model::HEAD)).flex_shrink_0().flex().items_center().justify_center().child(if look.windows { super::w11_side::panel_symbol(L::Sun, 16., look.pal.text().hsla()) } else { Icon::new(L::Sun).size(icon::MD).text_color(look.pal.text().hsla()).into_any_element() }).into_any_element()
             };
             let mut item = h_flex().w(px(cc_model::swap_width(share, open_w))).h_full().flex_shrink_0().gap(px(cc_model::ROW_GAP)).items_center().overflow_hidden().child(head);
             if share > 0.02 {
                 item = item.child(self.slider_of(SL_SCREEN + i, b.fraction(), slider_w, look, cx));
             }
             row = row.child(item);
+        }
+        if look.windows {
+            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row).into_any_element());
         }
         Some(self.card(look).flex_shrink_0().px(px(12.)).py(px(12.)).child(row).child(div().mt(px(4.)).h(px(16.)).pl(px(4.)).text_xs().text_color(secondary).child(t!("Parlaklık"))).into_any_element())
     }
@@ -2413,6 +2442,7 @@ impl CcView {
         // (where rustyfiles is the shell there is no Explorer, and nothing that would answer Win+A)
         let windows = self.windows_shell && cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_cc_windows_button);
         let (size, gap) = cc_model::bottom_buttons(quick.len() + 3 + usize::from(windows), (panel_width - 2.0 * cc_model::PAD).max(0.0));
+        let (size, gap) = if look.windows { (32.0, 4.0) } else { (size, gap) };
         let mut left = h_flex().gap(px(gap)).items_center();
         for q in quick {
             let stop = self.stop("cc-quick", q as usize, cx);
@@ -2438,6 +2468,10 @@ impl CcView {
             )
             .child(self.round_button("cc-snip", L::Scissors, size, false, look, (Some(&snip_focus), Some(t!("Ekran alıntısı")))).on_click(cx.listener(|this, _, _, cx| this.start_snip(cx))))
             .child(self.round_button("cc-gear", L::Settings, size, false, look, (Some(&focus), Some(t!("Ayarlar")))).on_click(cx.listener(|this, _, _, cx| this.open_settings("ms-settings:", cx))));
+        if look.windows {
+            // (the quick buttons are in the grid)
+            return self.w11_foot(right, look, words, cx);
+        }
         h_flex().h(px(cc_model::BOTTOM_H)).flex_shrink_0().items_center().justify_between().child(left).child(right).into_any_element()
     }
 }
@@ -2449,6 +2483,8 @@ struct Look {
     accent: Hsla,
     /// The glyph on a lit button: dark on a light accent, white on a deep one.
     on_accent: Hsla,
+    /// This fork: Windows 11's arrangement (`w11_centre.rs`).
+    windows: bool,
 }
 
 /// The picture GPUI draws from decoded BGRA pixels (the bytes were cut down on the media thread; this only wraps them).
@@ -2485,7 +2521,7 @@ impl Render for CcView {
         } else {
             ThemePalette::light()
         };
-        let look = Look { pal, theme, accent: theme.accent, on_accent: theme.accent_text };
+        let look = Look { pal, theme, accent: theme.accent, on_accent: theme.accent_text, windows: w11::on(cx) };
         let words = Words::current();
         // The island's glass is growing into this panel (the setting "Paneller adalardan büyüyerek açılsın"): the motion decides what is
         // seen (the glass's shape, the content's opacity) and the panel's own 120 ms easing stays out of it (`grow_host.rs`).
