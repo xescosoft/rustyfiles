@@ -50,6 +50,7 @@ const METHODS_HEAD_H: f32 = 40.0;
 
 /// How often an open menu looks at the foreground and the mouse (the app menu's rate).
 const WATCH_EVERY: Duration = Duration::from_millis(50);
+const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 // ---------------------------------------------------------------- the rows (pure)
 
@@ -117,6 +118,8 @@ pub enum Row {
     Labels,
     /// How much the icons grow under the pointer: the one chosen is ticked.
     Magnify(DockMagnify),
+    /// This fork: the title of a long group, which shows its rows and hides them again ([`folded`]).
+    Fold(Head),
     DockSettings,
     /// This fork: Windows' page of its troubleshooters, in the sound's menu.
     SoundHelp,
@@ -268,6 +271,39 @@ pub fn windows_items(spot: Spot, full: Vec<Item>) -> Vec<Item> {
     v
 }
 
+/// This fork: the menu with its long groups folded, so that it stays short: how much the icons grow, and the symbols shown. Only the title
+/// stands there, and a click on it shows the rows (`open`). The first goes with the Dock's switches above it. Pure.
+pub fn folded(full: &[Item], open: Option<Head>) -> Vec<Item> {
+    let mut v: Vec<Item> = Vec::new();
+    let mut hide = false;
+    for item in full {
+        match item {
+            Item::Header(head @ (Head::Magnify | Head::Symbols)) => {
+                if *head == Head::Magnify {
+                    v.pop_if(|i| *i == Item::Separator);
+                }
+                v.push(Item::Row(Row::Fold(*head)));
+                hide = open != Some(*head);
+            }
+            Item::Row(_) if hide => {}
+            _ => {
+                hide = false;
+                v.push(*item);
+            }
+        }
+    }
+    v
+}
+
+fn head_name(head: Head) -> &'static str {
+    match head {
+        Head::Dock => t!("Dock"),
+        Head::Magnify => t!("Simge büyütme"),
+        Head::Symbols => t!("Gösterilen simgeler"),
+        Head::Methods => t!("Klavye düzeni"),
+    }
+}
+
 fn sound_help() -> &'static str {
     match crate::i18n::active().code() {
         "ca" => "Soluciona problemes de so",
@@ -389,6 +425,8 @@ struct MenuHost {
     open: bool,
     serial: u64,
     rect: Rect,
+    /// Where a menu of a size stands, from this right click (a group unfolds: the menu gets taller).
+    place: Option<Rc<dyn Fn((f32, f32)) -> Rect>>,
     /// The scale, the work area and the island's glass top the menu was placed from.
     basis: Option<(f32, Rect, i32)>,
     mon: Option<MonId>,
@@ -501,7 +539,8 @@ fn open_now(req: MenuRequest, cx: &mut App) {
     if short {
         items = windows_items(req.spot, items);
     }
-    if req.spot == Spot::Glass && !short && rf_win::engine_guard::shell_present() {
+    // (this fork: only with Shift. "Exit" at the menu's foot was read as "close this menu", and it ends the whole program)
+    if req.spot == Spot::Glass && !short && crate::fork_run::shift_held() && rf_win::engine_guard::shell_present() {
         items.push(Item::Row(Row::Quit));
     }
     if let Some(ime) = &req.ime {
@@ -516,29 +555,26 @@ fn open_now(req: MenuRequest, cx: &mut App) {
             items.splice(0..0, rows);
         }
     }
-    let (w, h) = (width(&items), height(&items));
+    let full = items;
+    let items = folded(&full, None);
+    let size = (width(&items), height(&items));
     let ime = req.ime.clone();
-    let _ = handle.update(cx, |v, _, cx| v.on_open(items, ime, req.glass.clone(), cx));
+    let _ = handle.update(cx, |v, _, cx| v.on_open(full, ime, req.glass.clone(), cx));
     let k = if req.kind == host::Kind::Middle { host::size_on(req.mon, cx) } else { host::side_size_on(req.mon, cx) };
     // (a right click on the empty glass of a bottom dock opens the menu at the pointer, as a context menu: placed above the glass as from
     // an icon, it stood the room an icon grows into and the pointer's height in the glass above the click, issue 2069)
     let at_pointer = (req.spot == Spot::Glass && host::dock_edge(cx) == rf_win::dock::layout::DockEdge::Bottom).then(geo::cursor).flatten();
-    let rect = if let Some(c) = at_pointer {
-        place::at_pointer(c, (w, h), scale, work)
-    } else {
-        match host::dock_edge(cx) {
-            rf_win::dock::layout::DockEdge::Bottom => place::above_icon(req.anchor_x.round() as i32, glass_top, (w, h), scale, k, work),
-            rf_win::dock::layout::DockEdge::Top => place::below_icon(req.anchor_x.round() as i32, glass_top, (w, h), scale, k, work),
-            rf_win::dock::layout::DockEdge::Right => {
-                let y = geo::cursor().map_or(req.anchor_x.round() as i32, |(_, y)| y);
-                place::beside_icon(y, glass_top, (w, h), scale, k, work)
-            }
-            rf_win::dock::layout::DockEdge::Left => {
-                let y = geo::cursor().map_or(req.anchor_x.round() as i32, |(_, y)| y);
-                place::beside_icon_right(y, glass_top, (w, h), scale, k, work)
-            }
-        }
+    let (edge, anchor_x) = (host::dock_edge(cx), req.anchor_x.round() as i32);
+    let beside_y = geo::cursor().map_or(anchor_x, |(_, y)| y);
+    let place = move |size: (f32, f32)| match (at_pointer, edge) {
+        (Some(c), _) => place::at_pointer(c, size, scale, work),
+        (None, rf_win::dock::layout::DockEdge::Bottom) => place::above_icon(anchor_x, glass_top, size, scale, k, work),
+        (None, rf_win::dock::layout::DockEdge::Top) => place::below_icon(anchor_x, glass_top, size, scale, k, work),
+        (None, rf_win::dock::layout::DockEdge::Right) => place::beside_icon(beside_y, glass_top, size, scale, k, work),
+        (None, rf_win::dock::layout::DockEdge::Left) => place::beside_icon_right(beside_y, glass_top, size, scale, k, work),
     };
+    let rect = place(size);
+    host_g(cx).place = Some(Rc::new(place));
     host_g(cx).rect = rect;
     cx.spawn(async move |cx| {
         rf_win::window::set_dark_mode(hwnd, dark);
@@ -558,6 +594,19 @@ fn open_now(req: MenuRequest, cx: &mut App) {
         }
     });
     host_g(cx).watcher = Some(watcher);
+}
+
+/// A group was folded or unfolded: the open menu takes its new height, from the same click.
+fn resize(size: (f32, f32), cx: &mut App) {
+    let Some(h) = cx.try_global::<MenuHost>().filter(|h| h.open) else { return };
+    let (Some(made), Some(place)) = (h.made.as_ref(), h.place.clone()) else { return };
+    let (hwnd, rect) = (made.hwnd, place(size));
+    host_g(cx).rect = rect;
+    // (from the message loop: the window answers a new size at once)
+    cx.spawn(async move |_| {
+        geo::reposition(hwnd, rect);
+    })
+    .detach();
 }
 
 fn windows_menu(cx: &App) -> bool {
@@ -649,6 +698,10 @@ pub struct MenuView {
     anim: Option<(Instant, bool)>,
     focus: FocusHandle,
     items: Vec<Item>,
+    /// The menu with every group's rows, and the group that is unfolded ([`folded`]).
+    full: Vec<Item>,
+    open: Option<Head>,
+    unfolded_at: Option<Instant>,
     hot: Option<Row>,
     /// The IME's rows' window, mode and settings (`ImeMenu`), while the menu is the IME mode button's or the input language's list.
     ime: Option<ImeMenu>,
@@ -666,6 +719,9 @@ impl MenuView {
             anim: None,
             focus: cx.focus_handle(),
             items: Vec::new(),
+            full: Vec::new(),
+            open: None,
+            unfolded_at: None,
             hot: None,
             ime: None,
         }
@@ -673,7 +729,10 @@ impl MenuView {
 
     fn on_open(&mut self, items: Vec<Item>, ime: Option<ImeMenu>, island: Rc<RefCell<IslandGlass>>, cx: &mut Context<Self>) {
         self.retire_ime(cx);
-        self.items = items;
+        self.items = folded(&items, None);
+        self.full = items;
+        self.open = None;
+        self.unfolded_at = None;
         self.ime = ime;
         self.island = island;
         self.hot = None;
@@ -738,6 +797,19 @@ impl MenuView {
         if !self.live() {
             return;
         }
+        // (the menu grows upwards, so another row comes under the pointer: the second click of a double one is not for it)
+        if self.unfolded_at.is_some_and(|t| t.elapsed() < DOUBLE_CLICK) {
+            return;
+        }
+        if let Row::Fold(head) = row {
+            self.unfolded_at = Some(Instant::now());
+            self.open = (self.open != Some(head)).then_some(head);
+            self.items = folded(&self.full, self.open);
+            let size = (width(&self.items), height(&self.items));
+            cx.defer(move |cx| resize(size, cx));
+            cx.notify();
+            return;
+        }
         let before = super::control::MenuSettings::of(cx.global::<crate::settings::Settings>());
         match row {
             Row::TaskManager => {
@@ -772,6 +844,7 @@ impl MenuView {
             Row::LockIcons => crate::settings::update(cx, |st| st.dock_lock_icons = !st.dock_lock_icons),
             Row::Labels => crate::settings::update(cx, |st| st.dock_labels = !st.dock_labels),
             Row::Magnify(m) => crate::settings::update(cx, move |st| st.dock_magnify = m),
+            Row::Fold(_) => {}
             Row::DockSettings => {
                 rf_win::look::win::allow_any_foreground();
                 super::actions::run_rustyfiles(vec!["--settings=dock/dock".to_string()]);
@@ -929,6 +1002,7 @@ fn label(row: Row) -> (Option<L>, String, Option<&'static str>) {
         Row::Magnify(DockMagnify::Highlight) => (None, t!("Yalnızca vurgu").to_string(), None),
         Row::Magnify(DockMagnify::Subtle) => (None, t!("Hafif").to_string(), None),
         Row::Magnify(DockMagnify::Full) => (None, t!("Tam").to_string(), None),
+        Row::Fold(head) => (None, head_name(head).to_string(), None),
         Row::DockSettings => (Some(L::Settings), t!("Dock ayarları").to_string(), None),
         Row::Page(Page::Language) => (Some(L::Languages), t!("Dil ve klavye ayarları").to_string(), None),
         Row::Page(Page::Network) => (Some(L::Network), t!("Ağ ve İnternet ayarları").to_string(), None),
@@ -1050,6 +1124,10 @@ impl Render for MenuView {
                         (None, Some(g)) if windows => super::w11_side::panel_symbol(g, 16., text),
                         (None, Some(g)) => Icon::new(g).size(icon::MD).text_color(text).into_any_element(),
                     };
+                    // (a folded group says what is chosen in it, and its arrow whether it is open)
+                    let fold = if let Row::Fold(head) = row { Some(head) } else { None };
+                    let chosen = fold.filter(|h| *h == Head::Magnify).and_then(|_| cx.try_global::<crate::settings::Settings>()).map(|s| label(Row::Magnify(s.dock_magnify)).1);
+                    let arrow = fold.map(|h| if self.open == Some(h) { L::ChevronDown } else { L::ChevronRight });
                     h_flex()
                         .id(SharedString::from(format!("island-menu-{row:?}")))
                         .h(px(ROW_H))
@@ -1063,6 +1141,8 @@ impl Render for MenuView {
                         .child(div().size(px(18.)).flex_shrink_0().flex().items_center().justify_center().child(lead))
                         .child(div().flex_1().min_w_0().truncate().child(text_of))
                         .when_some(hint, move |d, h| d.child(div().flex_shrink_0().text_xs().text_color(secondary).child(h)))
+                        .when_some(chosen, move |d, c| d.child(div().flex_shrink_0().text_xs().text_color(secondary).child(c)))
+                        .when_some(arrow, move |d, a| d.child(Icon::new(a).size(icon::SM).text_color(secondary)))
                         .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(row, *on, cx)))
                         .on_click(cx.listener(move |this, _, _, cx| this.choose(row, cx)))
                         .into_any_element()
@@ -1076,12 +1156,7 @@ impl Render for MenuView {
                     .pb(px(3.))
                     .text_xs()
                     .text_color(secondary)
-                    .child(match head {
-                        Head::Dock => t!("Dock"),
-                        Head::Magnify => t!("Simge büyütme"),
-                        Head::Symbols => t!("Gösterilen simgeler"),
-                        Head::Methods => t!("Klavye düzeni"),
-                    })
+                    .child(head_name(head))
                     .into_any_element(),
                 Item::Separator => div()
                     .h(px(SEPARATOR_H))
@@ -1117,7 +1192,7 @@ impl Render for MenuView {
 
 #[cfg(test)]
 mod tests {
-    use super::{DockMagnify, Item, PAD, Page, ROW_H, Row, SEPARATOR_H, Spot, Status, height, items, offered, step, windows_items};
+    use super::{DockMagnify, Head, Item, PAD, Page, ROW_H, Row, SEPARATOR_H, Spot, Status, height, items, offered, folded, step, windows_items};
 
     fn rows(items: &[Item]) -> Vec<Row> {
         items.iter().filter_map(|i| if let Item::Row(r) = i { Some(*r) } else { None }).collect()
@@ -1172,6 +1247,22 @@ mod tests {
         assert!(!rows(&items(Spot::Glass, true, true, &offered, false)).contains(&Row::TrayAllIcons), "no tray strip: no tray rows");
         // the middle and the left island's empty glass: the dock's switches, none of the right island's own groups
         assert_eq!(rows(&items(Spot::Glass, false, true, &offered, true)), plain);
+    }
+
+    #[test]
+    fn the_long_groups_are_folded_until_their_title_is_clicked() {
+        let full = items(Spot::Glass, true, false, &[], false);
+        let closed = [Row::TaskManager, Row::ShowDesktop, Row::AutoHide, Row::LockIcons, Row::Labels, Row::Fold(Head::Magnify), Row::DockSettings];
+        assert_eq!(rows(&folded(&full, None)), closed);
+        let open = rows(&folded(&full, Some(Head::Magnify)));
+        assert_eq!(&open[5..10], [Row::Fold(Head::Magnify), Row::Magnify(DockMagnify::Off), Row::Magnify(DockMagnify::Highlight), Row::Magnify(DockMagnify::Subtle), Row::Magnify(DockMagnify::Full)]);
+        assert_eq!(open.last(), Some(&Row::DockSettings));
+        let right = items(Spot::Glass, true, true, &[Status::Network, Status::Volume], true);
+        let symbols = rows(&folded(&right, Some(Head::Symbols)));
+        assert!(symbols.contains(&Row::Shown(Status::Network)) && !symbols.contains(&Row::Magnify(DockMagnify::Off)), "one group at a time");
+        assert!(rows(&folded(&right, None)).contains(&Row::TrayCompact), "the groups after a folded one stay");
+        let clock = items(Spot::Clock, true, true, &[], false);
+        assert_eq!(folded(&clock, None), clock, "a menu with no long group is as before");
     }
 
     #[test]
