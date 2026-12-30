@@ -6,7 +6,7 @@ Tema perquè qui ve de Windows 11 s'hi trobi com a casa.
 |---|---|
 | `theme.toml` | Carpeta de tema: colors clar i fosc, tipografia i aparença. S'instal·la com a `themes\W11\`. |
 | `start.svg` | Quatre quadrats blaus per al botó d'Inici del Dock. Dibuixats per nosaltres. |
-| `settings.toml` | Ajustos de finestra i Dock. Els apliquen dos interruptors separats, «Estil W11» i «Dock com el de Windows 11» (els `dock_`), a `crates/rf-app/src/fork_run.rs`. En apagar-se tornen els valors de l'usuari. No engega el Dock. |
+| `settings.toml` | Ajustos de finestra i Dock. Els apliquen dos interruptors, «Estil W11» i «Dock com el de Windows 11» (els `dock_`); el primer activa també el segon, que es pot apagar sol, a `crates/rf-app/src/fork_run.rs`. En apagar-se tornen els valors de l'usuari. No engega el Dock. |
 | `../xescosoft/settings.toml` | L'«Estil Xescosoft»: l'aspecte original amb les nostres millores. Sense carpeta de tema ni colors propis. |
 | `../familiar/settings.toml` | L'«Estil Familiar»: els mateixos colors i mides, amb les icones del programa. |
 | `crates/rf-app/src/fork_search.rs` | Camp de cerca i «Aquest equip». |

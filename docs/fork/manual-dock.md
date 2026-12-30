@@ -240,7 +240,7 @@ Si teniu al davant un programa obert com a administrador, algunes dreceres poden
 
 ## 6. Fer que s'assembli a Windows 11
 
-La manera ràpida: premeu el botó de dalt a l'esquerra de la finestra i trieu el que vulgueu. Cada cosa va per separat i, en desactivar-la, tornen
+La manera ràpida: premeu el botó de dalt a l'esquerra de la finestra i trieu el que vulgueu. En desactivar cada cosa, tornen
 els vostres ajustos:
 
 - **Dock com el de Windows 11**: barra plana, icones centrades, costat dret com el de Windows, notificacions i calendari en una sola columna
@@ -249,7 +249,8 @@ els vostres ajustos:
 - **Estil original**: l'aspecte i la distribució de rustyfiles, amb els vostres ajustos. És el que hi ha en una instal·lació nova.
 - **Estil Xescosoft**: l'original amb les nostres millores. Progrés en finestra a part, preguntes més clares, botó d'Inici blanc i panells del
   Dock amb les vores arrodonides.
-- **Estil W11**: la finestra, amb les icones de Windows també a Xarxa. La pregunta de «ja hi ha un fitxer amb aquest nom» i el centre de control
+- **Estil W11**: activa també **Dock com el de Windows 11**, que es pot desactivar a part. En sortir de l'estil, el Dock torna a com el teníeu.
+  La finestra, amb les icones de Windows també a Xarxa. La pregunta de «ja hi ha un fitxer amb aquest nom» i el centre de control
   es veuen com els de Windows 11, amb les llistes de Wi-Fi i de Bluetooth.
 - **Estil Familiar**: els mateixos colors i mides, amb les icones pròpies del programa.
 

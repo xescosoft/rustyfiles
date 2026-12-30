@@ -51,7 +51,7 @@ const CA: Texts = Texts {
     always_off: "Ara les carpetes són de l'Explorador, i el Dock, si està activat, només hi és mentre el programa està obert. Activa-ho perquè s'obri amb Windows i ocupi el lloc de l'Explorador.",
     always_ask: "Activa permanentment, amb barra de tasques pròpia",
     look: "Estil W11",
-    look_why: "Colors, lateral, cerca i mides com els de Windows 11. En desactivar-ho tornen els teus ajustos.",
+    look_why: "Colors, lateral, cerca i mides com els de Windows 11. Activa també el Dock com el de Windows 11. En desactivar-ho tornen els teus ajustos.",
     look_newer: "En aquesta versió l'estil porta novetats. Desactiva'l i torna'l a activar per tenir-les.",
     original: "Estil original",
     original_why: "L'aspecte i la distribució de rustyfiles, d'Özer Güzel, amb els teus ajustos.",
@@ -78,7 +78,7 @@ const ES: Texts = Texts {
     always_off: "Ahora las carpetas son del Explorador, y el Dock, si está activado, solo está mientras el programa está abierto. Actívalo para que se abra con Windows y ocupe el lugar del Explorador.",
     always_ask: "Activar permanentemente, con barra de tareas propia",
     look: "Estilo W11",
-    look_why: "Colores, lateral, búsqueda y medidas como los de Windows 11. Al desactivarlo vuelven tus ajustes.",
+    look_why: "Colores, lateral, búsqueda y medidas como los de Windows 11. Activa también el Dock como el de Windows 11. Al desactivarlo vuelven tus ajustes.",
     look_newer: "En esta versión el estilo trae novedades. Desactívalo y vuelve a activarlo para tenerlas.",
     original: "Estilo original",
     original_why: "El aspecto y la distribución de rustyfiles, de Özer Güzel, con tus ajustes.",
@@ -105,7 +105,7 @@ const EN: Texts = Texts {
     always_off: "Folders are File Explorer's now, and the Dock, if it is on, is there only while the program is open. Turn this on to start with Windows and take File Explorer's place.",
     always_ask: "Always on, with its own taskbar",
     look: "W11 style",
-    look_why: "Colours, sidebar, search and sizes like Windows 11's. Turning it off gives your own settings back.",
+    look_why: "Colours, sidebar, search and sizes like Windows 11's. Turns on the Dock like Windows 11's too. Turning it off gives your own settings back.",
     look_newer: "This version has something new in the style. Turn it off and on again to get it.",
     original: "Original style",
     original_why: "The look and arrangement of rustyfiles, by Özer Güzel, with your own settings.",
@@ -257,7 +257,7 @@ const XESCOSOFT_SETTINGS: &str = include_str!("../../../brands/themes/xescosoft/
 const FAMILIAR_SETTINGS: &str = include_str!("../../../brands/themes/familiar/settings.toml");
 /// The user's own values of what the look changes, in the settings folder while it is on.
 const BEFORE: &str = "familiar-before.toml";
-/// The same for the Dock's part, which has a switch of its own.
+/// The same for the Dock's part, which has a switch of its own. The W11 style turns that one on too (`dock_goes`).
 const DOCK_BEFORE: &str = "dock-before.toml";
 /// Set, and given back, by the theme folder itself (its `[appearance]`, `theme_bundle`).
 const BY_THEME: [&str; 5] = ["theme_folder", "backdrop", "menu_material", "accent_active_tab", "accent_address_bar"];
@@ -306,6 +306,19 @@ fn own_values(now: toml::Table, kept: Option<toml::Table>) -> toml::Table {
     own
 }
 
+/// In `BEFORE`: whether the Dock was like Windows 11's before the W11 style came.
+const DOCK_OWN: &str = "dock_w11";
+
+/// What a change of look does to the Dock's switch (`now`): the W11 style turns it on, and one that was off before the style (`own`) goes
+/// off with it. The switch can still be moved alone meanwhile, and no other look touches it.
+fn dock_goes(to: Option<Look>, from: Option<Look>, now: bool, own: Option<bool>) -> Option<bool> {
+    if to == Some(Look::W11) {
+        (!now).then_some(true)
+    } else {
+        (from == Some(Look::W11) && now && own == Some(false)).then_some(false)
+    }
+}
+
 /// One look on, the other one with it off, or none.
 fn set_look(to: Option<Look>, cx: &mut App) {
     let (Some(themes), Some(before)) = (crate::themes::dir(), settings::app_dir().map(|d| d.join(BEFORE))) else { return };
@@ -313,31 +326,38 @@ fn set_look(to: Option<Look>, cx: &mut App) {
     // (the keys of all: what one look changes and another does not goes back to the user's own)
     let mut keys = toml::Table::new();
     Look::ALL.iter().for_each(|l| keys.extend(look_values(*l)));
-    let (was_on, dock_stays, theme_now) = (look_on(s).is_some(), s.dock_w11, s.theme_folder.clone());
+    let (from, dock_stays, theme_now) = (look_on(s), s.dock_w11, s.theme_folder.clone());
+    let was_on = from.is_some();
     let mut now = values_of(s, &keys);
     now.insert("theme_folder".into(), theme_now.clone().into());
     cx.spawn(async move |cx| {
         let values = cx
             .background_executor()
             .spawn(async move {
-                let kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str::<toml::Table>(&t).ok());
+                let mut kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str::<toml::Table>(&t).ok());
+                let dock_own = kept.as_mut().and_then(|k| k.remove(DOCK_OWN)).and_then(|v| v.as_bool());
+                let dock = dock_goes(to, from, dock_stays, dock_own);
                 if let Some(look) = to {
                     if let Some(folder) = look.folder().map(|f| themes.join(f)) {
                         std::fs::create_dir_all(&folder)?;
                         std::fs::write(folder.join("theme.toml"), LOOK_THEME)?;
                     }
                     let mut own = own_values(now, kept);
+                    if look == Look::W11 {
+                        own.insert(DOCK_OWN.into(), dock_own.filter(|_| from == to).unwrap_or(dock_stays).into());
+                    }
                     std::fs::write(&before, toml::to_string(&own).unwrap_or_default())?;
+                    own.remove(DOCK_OWN);
                     own.extend(look_values(look));
-                    return Ok(own);
+                    return Ok((own, dock));
                 }
                 let _ = std::fs::remove_file(&before);
                 // (without the file, the defaults: the look is not left half on)
-                Ok::<_, std::io::Error>(kept.unwrap_or_else(|| values_of(&Settings::default(), &keys)))
+                Ok::<_, std::io::Error>((kept.unwrap_or_else(|| values_of(&Settings::default(), &keys)), dock))
             })
             .await;
         let _ = cx.update(|cx| match values {
-            Ok(mut values) => {
+            Ok((mut values, dock)) => {
                 // (an earlier version kept the Dock's values here too: they go back with the look, unless the Dock has its own now)
                 values.retain(|k, _| !is_dock(k) || !dock_stays && to.is_none() && was_on);
                 let theme = match (to.and_then(Look::folder), values.remove("theme_folder")) {
@@ -357,6 +377,9 @@ fn set_look(to: Option<Look>, cx: &mut App) {
                 // (picked again, a theme would put its own background back over the user's)
                 if theme != cx.global::<Settings>().theme_folder {
                     crate::theme_bundle::select(theme, cx);
+                }
+                if let Some(on) = dock {
+                    set_dock(on, cx);
                 }
             }
             Err(e) => log::warn!("the look could not be written: {e}"),
@@ -651,8 +674,8 @@ impl FirstStart {
             add_dock_and_start(cx);
         }
         if self.look.get() {
+            // (and the Dock's switch with it)
             set_look(Some(Look::W11), cx);
-            set_dock(true, cx);
         }
     }
 }
@@ -684,6 +707,21 @@ mod tests {
         assert!(on.dock_enabled);
         let back = with(&on, &before).unwrap();
         assert_eq!(toml::Table::try_from(&back).unwrap(), toml::Table::try_from(&own).unwrap());
+    }
+
+    #[test]
+    fn the_w11_style_brings_its_dock_and_takes_it_away_unless_it_was_there_before() {
+        let (w11, other) = (Some(Look::W11), Some(Look::Xescosoft));
+        assert_eq!(dock_goes(w11, None, false, None), Some(true));
+        assert_eq!(dock_goes(w11, other, true, None), None, "on already: its own values are kept once");
+        for to in [None, other] {
+            assert_eq!(dock_goes(to, w11, true, Some(false)), Some(false));
+            assert_eq!(dock_goes(to, w11, true, Some(true)), None, "the user's own choice before the style");
+            assert_eq!(dock_goes(to, w11, true, None), None, "a style from before the two went together");
+            assert_eq!(dock_goes(to, w11, false, Some(true)), None, "turned off by hand meanwhile");
+        }
+        assert_eq!(dock_goes(None, other, true, Some(false)), None);
+        assert_eq!(dock_goes(other, None, false, None), None);
     }
 
     #[test]
