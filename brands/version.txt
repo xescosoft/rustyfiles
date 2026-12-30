@@ -1,2 +1,2 @@
 # Our version: the author's three numbers (Cargo.toml) and ours. Raise the last one with every release; back to 1 on a newer version of theirs.
-1.3.5.1
+1.3.5.2

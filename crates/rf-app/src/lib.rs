@@ -46,6 +46,7 @@ mod bench_view;
 mod fast_start;
 mod brand;
 mod fork_about;
+mod fork_progress;
 mod fork_run;
 #[cfg(windows)]
 mod fork_setup;
@@ -2248,6 +2249,7 @@ pub fn main() {
         cx.observe(&ops, |ops, cx| {
             status_center::sync_popup(&ops, cx);
             status_center::sync_taskbar(&ops, cx);
+            fork_progress::sync(&ops, cx);
         })
         .detach();
         cx.set_global(status_center::OpsGlobal(ops));

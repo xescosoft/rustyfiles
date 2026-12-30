@@ -9044,11 +9044,14 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 "transfer-progress",
                 p,
                 s.transfer_progress,
-                vec![
+                [
                     (crate::settings::TransferProgress::StatusBar, t!("Durum çubuğu").into()),
                     (crate::settings::TransferProgress::FloatingCard, t!("Yüzen kart").into()),
                     (crate::settings::TransferProgress::StatusCenter, t!("Yalnız Durum Merkezi").into()),
-                ],
+                ]
+                .into_iter()
+                .chain(rf_brand::BRANDED.then(|| (crate::settings::TransferProgress::Window, crate::fork_progress::option().into())))
+                .collect(),
                 |s, v| s.transfer_progress = v,
             ),
         ),

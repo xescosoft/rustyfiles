@@ -34,7 +34,7 @@ fn eta_text(secs: f64) -> String {
 }
 
 /// "3,2 GB / 8,1 GB".
-fn bytes_text((done, total): (u64, u64)) -> String {
+pub(crate) fn bytes_text((done, total): (u64, u64)) -> String {
     format!("{} / {}", format::size(done), format::size(total))
 }
 
@@ -60,7 +60,7 @@ pub(crate) fn surface(mode: TransferProgress, status_bar_on: bool, picker: bool)
     match mode {
         TransferProgress::StatusBar if status_bar_on => Surface::Strip,
         TransferProgress::StatusBar | TransferProgress::FloatingCard => Surface::Card,
-        TransferProgress::StatusCenter => Surface::Nothing,
+        TransferProgress::StatusCenter | TransferProgress::Window => Surface::Nothing,
     }
 }
 
@@ -71,7 +71,7 @@ pub(crate) fn surface(mode: TransferProgress, status_bar_on: bool, picker: bool)
 /// `always_dialog` is the user's own choice of the dialog, wherever the progress shows
 /// (issues 1524 and 4288).
 pub(crate) fn question_in_dialog(mode: TransferProgress, always_dialog: bool, asking_window: bool) -> bool {
-    always_dialog || mode == TransferProgress::StatusCenter || !asking_window
+    always_dialog || matches!(mode, TransferProgress::StatusCenter | TransferProgress::Window) || !asking_window
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -218,7 +218,7 @@ pub(crate) fn pulse_layer(st: &RingState, color: Hsla, animate: bool) -> Option<
 // Small parts
 // ---------------------------------------------------------------------------------------------
 
-fn bar(p: &Palette, frac: Option<f32>, color: Hsla, w: Option<f32>) -> Div {
+pub(crate) fn bar(p: &Palette, frac: Option<f32>, color: Hsla, w: Option<f32>) -> Div {
     // an unknown total (git, network): a short segment, as the Status Center draws it
     let f = frac.map_or(0.15, |f| f.max(0.02));
     div()
@@ -231,7 +231,7 @@ fn bar(p: &Palette, frac: Option<f32>, color: Hsla, w: Option<f32>) -> Div {
         .child(div().h_full().rounded_full().bg(color).w(relative(f)))
 }
 
-fn icon_button(id: impl Into<ElementId>, p: &Palette, icon: L, tip: &'static str, on_click: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+pub(crate) fn icon_button(id: impl Into<ElementId>, p: &Palette, icon: L, tip: &'static str, on_click: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
     div()
         .id(id)
         .size(px(22.))
@@ -360,13 +360,13 @@ fn ask_name_for(ops: &Entity<Ops>, id: u64, window: &mut Window, cx: &mut App) {
 }
 
 /// What stands before the question on the strip and the card: the work does not go on by itself (issue 4288).
-fn waiting_text() -> &'static str {
+pub(crate) fn waiting_text() -> &'static str {
     t!("Seçiminizi bekliyor")
 }
 
 /// The colour of a question the work waits for: the accent is also the colour of a copy that runs, so the question passed for
 /// one more line of status (issue 4288). The orange of the warning that a comparison of two folders shows.
-fn asking_color() -> Hsla {
+pub(crate) fn asking_color() -> Hsla {
     gpui::rgb(0xFF9F0A).into()
 }
 
@@ -377,7 +377,7 @@ fn question_text(v: &OpView) -> String {
     format!("{} ({})", t!("Hedefte aynı adlı öğeler var"), v.question.unwrap_or(0))
 }
 
-fn failure_text(v: &OpView) -> String {
+pub(crate) fn failure_text(v: &OpView) -> String {
     match &v.phase {
         OpPhase::Failed(e) => format!("{} {}", t!("Hata:"), crate::i18n::td(e)),
         _ => String::new(),

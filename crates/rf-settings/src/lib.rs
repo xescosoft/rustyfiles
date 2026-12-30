@@ -159,6 +159,8 @@ pub enum TransferProgress {
     /// Only in the Status Center (how it was before).
     #[serde(rename = "statuscenter")]
     StatusCenter,
+    /// A small window of its own, as Windows shows it (this fork's, `fork_progress.rs`).
+    Window,
 }
 
 /// How the "Recent changes heatmap" shows an item's age (Settings → Appearance).

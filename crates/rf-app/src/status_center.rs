@@ -396,7 +396,7 @@ impl Ops {
 
     /// The operations as the strip and the cards see them, oldest first: the running ones, the
     /// ones that ended lately and the failures nobody has looked at.
-    fn views(&self, visible: impl Fn(&OpState) -> bool) -> Vec<OpView> {
+    pub(crate) fn views(&self, visible: impl Fn(&OpState) -> bool) -> Vec<OpView> {
         self.ops
             .iter()
             .filter(|op| visible(op))
@@ -572,6 +572,8 @@ pub(crate) struct OpView {
     pub brief: xfer::Brief,
     /// How long it ran, once it has ended.
     pub took_ms: Option<u64>,
+    /// How long ago that was.
+    pub ended_ago_ms: Option<u64>,
 }
 
 impl OpState {
@@ -612,6 +614,7 @@ impl OpState {
             action: self.action.clone(),
             brief: xfer::Brief { running, noticed: ran_ms >= xfer::CARD_APPEAR_MS, asking: question.is_some(), failed: matches!(self.phase, OpPhase::Failed(_)), dismissed: self.dismissed },
             took_ms: self.ended.map(|_| ran_ms),
+            ended_ago_ms: self.ended.map(|_| since_end_ms),
         }
     }
 }

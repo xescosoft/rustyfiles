@@ -257,6 +257,10 @@ Si us agrada tenir l'Inici a l'esquerra, com a Windows 10, trieu **Tot a l'esque
 
 > Captura pendent: el Dock amb aquests ajustos.
 
+**Finestra de progrés.** En copiar o moure, el progrés pot sortir en una finestra a part, amb el gràfic de velocitat a «Més detalls».
+Al cercador de la configuració escriviu *progrés* i, a **On es mostra el progrés**, trieu **Finestra a part, com Windows 11**. És independent
+de l'Estil W11. Tancar-la no atura la còpia: per aturar-la, premeu la X del costat de la pausa.
+
 ## 7. Opcions que val la pena conèixer
 
 | Opció | Per a què serveix |
