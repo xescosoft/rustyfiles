@@ -55,6 +55,9 @@ mod sync_ext;
 mod overlay_again;
 /// The marks of a compared split tab ("Panelleri karşılaştır").
 pub(crate) mod compare;
+// this fork: Windows' pictures for the items of the Network, with the W11 style
+#[path = "fork_icons.rs"]
+mod fork_icons;
 // (a phone's folder read again by a merge, not from nothing)
 mod shell_merge;
 
@@ -8060,6 +8063,7 @@ impl FolderView {
             // (kept by the item's object id, size and time: a refresh of the folder keeps it, see `image_cache::device_thumb_key`)
             self.images.update(cx, |c, cx| c.device_thumb(&parsing, size, modified, crate::image_cache::ui_px(thumb_px), cx))
         });
+        let thumb = thumb.or_else(|| self.w11_picture(ei, thumb_px, cx));
         // Settings › "Windows' icons while pictures load": until the tile's own picture comes, Windows' icon for the type (one for
         // every plain folder, one per file type) instead of ours
         // (an item with no folder, a phone's, has no Windows icon to wait for: ours stays, issue 5740)
@@ -10267,6 +10271,10 @@ impl FolderView {
     fn row_picture(&self, icons: &icons::RowIcons, ei: u32, animated_row: Option<usize>, cx: &mut Context<Self>) -> AnyElement {
         self.drive_root(ei)
             .and_then(|root| icons.drive(&self.images, root, cx))
+            .or_else(|| {
+                let im = self.w11_picture(ei, crate::image_cache::ui_px(f32::from(icons.side) as u32), cx)?;
+                Some(img(im).size(icons.side).flex_shrink_0().into_any_element())
+            })
             .unwrap_or_else(|| icons.render(&self.images, self.parent_of(ei), &self.entries[ei as usize], animated_row, cx))
     }
 

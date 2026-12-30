@@ -1010,7 +1010,7 @@ impl Render for LeftIsland {
         let pins_base = if self.pins_n > 0 { self.wanted_length(cx) - compact_removed - pins_extra(self.pins_n) - plan::left_trailing_pad(merged) + PIN_START_GAP } else { 0.0 };
         let logo_size = logo_base * logo_mag;
         let logo_k = k * (logo_size / plan::LOGO);
-        let start_icon_path = cx.try_global::<crate::settings::Settings>().map(|s| s.dock_start_icon.clone()).unwrap_or_default();
+        let start_icon_path = cx.try_global::<crate::settings::Settings>().map(|s| crate::fork_run::start_picture(s).to_string()).unwrap_or_default();
         let peak_mul = if merged { (plan::MERGED_ICON / plan::LOGO) * rf_win::dock::magnify::MAX_PEAK } else { 1.0 };
         let icon_px = ((plan::LOGO * k * scale_factor * start_button::OVERSHOOT * peak_mul).ceil() as u32).clamp(24, 256);
         self.sync_custom_icon(&start_icon_path, icon_px, cx);

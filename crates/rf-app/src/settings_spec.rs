@@ -258,6 +258,7 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("theme_empty_folder_icon", Some(AppearanceTheme), Top),
     p("before_bundle", Some(AppearanceTheme), State),
     p("w11_look", Some(AppearanceTheme), State),
+    p("xescosoft_look", Some(AppearanceTheme), State),
     p("remote_light", Some(AppearanceTheme), State),
     // 1.2 appearance/glass
     p("backdrop", Some(AppearanceGlass), Top),

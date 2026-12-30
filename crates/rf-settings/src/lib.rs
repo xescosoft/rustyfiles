@@ -2075,6 +2075,8 @@ pub struct Settings {
     pub home_as_this_pc: bool,
     /// This fork: the W11 style is on, and which edition of it is in these settings (0: off; `fork_run`).
     pub w11_look: u8,
+    /// This fork: the Xescosoft style is on, the original's look with this fork's own additions (`fork_run`).
+    pub xescosoft_look: bool,
     /// This fork: over Remote Desktop the windows are plain and still ([`light_session`]).
     pub remote_light: bool,
     /// The disk usage page's list, as wide as its divider was last dragged.
@@ -3296,6 +3298,7 @@ impl Default for Settings {
             search_as_you_type: false,
             home_as_this_pc: false,
             w11_look: 0,
+            xescosoft_look: false,
             remote_light: rf_brand::BRANDED,
             disk_list_width: 430.,
             folder_sizes_button: false,
@@ -3673,7 +3676,7 @@ pub static SCROLLBAR_ALWAYS: std::sync::atomic::AtomicBool = std::sync::atomic::
 
 /// This fork: [`Settings::remote_light`] and [`Settings::w11_look`], read where there is no `App` at hand.
 pub static REMOTE_LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-pub static W11_LOOK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static W11_LOOK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// The user looks at this session over Remote Desktop and wants it light: no material, no HyperGlass, no motion, each of which sends
 /// the whole window over the network again and again. Asked each time: the same session goes from the desk to the network and back.
@@ -3683,6 +3686,11 @@ pub fn light_session() -> bool {
 
 /// The W11 style is on: File Explorer's search field, rows and navigation pane.
 pub fn w11_look() -> bool {
+    w11_edition() != 0
+}
+
+/// Which edition of it was put in (0: off). What a later one adds waits until the user turns it on again.
+pub fn w11_edition() -> u8 {
     W11_LOOK.load(Ordering::Relaxed)
 }
 

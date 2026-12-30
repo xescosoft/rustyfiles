@@ -834,7 +834,7 @@ impl Render for DialogView {
                                 .flex_1()
                                 .min_w_0()
                                 .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(b.label.clone()))
-                                .child(div().text_xs().text_color(p.text_secondary).child(line.clone())),
+                                .when(!line.is_empty(), |d| d.child(div().text_xs().text_color(p.text_secondary).child(line.clone()))),
                         )
                         .on_hover(cx.listener(move |this, on: &bool, _, cx| {
                             if *on && this.keyed != Some(ix) {

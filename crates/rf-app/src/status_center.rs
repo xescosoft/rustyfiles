@@ -1080,6 +1080,18 @@ pub(crate) fn ask_waiting(cx: &mut App) {
     crate::conflict_dialog::show_shared(q.list, q.reply, window, cx);
 }
 
+/// What the operation that asks is doing, in one word ("Copying", "Moving"): its title begins with it, in every language.
+pub(crate) fn verb_of(reply: &std::rc::Rc<std::cell::RefCell<Option<crate::conflict_dialog::Reply>>>, cx: &App) -> Option<String> {
+    let ops = cx.try_global::<OpsGlobal>()?.0.read(cx);
+    let op = ops.ops.iter().find(|o| o.question.as_ref().is_some_and(|q| std::rc::Rc::ptr_eq(&q.reply, reply)))?;
+    verb_in(&op.title).map(str::to_owned)
+}
+
+fn verb_in(title: &str) -> Option<&str> {
+    let end = title.find(": ").into_iter().chain(title.find('：')).min()?;
+    Some(title[..end].trim()).filter(|v| !v.is_empty())
+}
+
 /// The window a paste's questions go to: the one it was started from while that is open, else a browser window that is left
 /// (issue 1814: the window that started a copy can be closed before the copy asks).
 fn paste_prompt_window(origin: AnyWindowHandle, cx: &App) -> Option<AnyWindowHandle> {
@@ -1133,9 +1145,20 @@ pub(crate) fn paste_virtual_with_owner(
                         let (title, message) = if one {
                             (t!("Bu ad hedefte zaten var").to_string(), format!("{} → {to}", clashes[0]))
                         } else {
-                            (format!("{} {}", clashes.len(), t!("öğe hedefte zaten var")), format!("{} → {to}", t!("Yapıştır")))
+                            (format!("{} {}", clashes.len(), t!("öğe hedefte zaten var")), format!("→ {to}"))
                         };
-                        crate::prompt::pick_big(title, message, crate::conflict_dialog::answers(one), window, cx)
+                        let message = format!("{} · {message}", t!("Kopyalanıyor"));
+                        if crate::fork_run::styled(cx) {
+                            return crate::prompt::pick_big(title, message, crate::conflict_dialog::answers(one), window, cx);
+                        }
+                        // the original's own question
+                        let labels = vec![
+                            (t!("Değiştir").into(), crate::prompt::Kind::Primary),
+                            (t!("Atla").into(), crate::prompt::Kind::Normal),
+                            (t!("İkisini de tut").into(), crate::prompt::Kind::Normal),
+                            (t!("İptal").into(), crate::prompt::Kind::Normal),
+                        ];
+                        crate::prompt::pick_rich(title, message, None, labels, window, cx)
                     })
                     .ok()
             });

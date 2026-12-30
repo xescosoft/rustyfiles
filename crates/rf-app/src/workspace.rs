@@ -10723,6 +10723,10 @@ impl Workspace {
             // Home's own picture, as its row in the sidebar has it (issue 2367)
             return self.images.update(cx, |images, cx| images.shell_icon_ui(rf_core::history::HOME_SHELL_PARSING, 16, cx));
         }
+        // (this fork, the W11 style: the Network's and the like, as their rows in the sidebar)
+        if windows_icons && crate::settings::w11_edition() >= crate::fork_run::W11_FILES && let Location::Shell { parsing, .. } = location {
+            return self.images.update(cx, |images, cx| images.shell_icon_ui(parsing, 16, cx));
+        }
         let pack = self.tab_pack_icon(location.path(), cx);
         let Location::Path(path) = location else { return pack };
         pack.or_else(|| {
@@ -18168,7 +18172,9 @@ mod dialog_layer_tests {
     /// screen tells before somebody presses one. No test here has a real window, so this one reads the source.
     #[test]
     fn every_dialog_is_drawn_beside_the_workspace() {
-        const ELSEWHERE: [&str; 3] = [
+        const ELSEWHERE: [&str; 4] = [
+            // a part of `conflict_dialog`, which is listed (this fork's W11 style)
+            "fork_conflict",
             // no dialogs: they close when a shortcut takes the keyboard (issue 6437)
             "command_palette", "quick_jump",
             // in the list through its tab (`bin_settings_dialog`)

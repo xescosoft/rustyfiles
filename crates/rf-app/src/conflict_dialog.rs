@@ -17,6 +17,10 @@ use crate::select_box::{Choice, select_box};
 use crate::t;
 use crate::theme::{self, Palette};
 
+// this fork: the W11 style's arrangement
+#[path = "fork_conflict.rs"]
+mod w11;
+
 /// Rows drawn in the list; the rest keep both.
 const SHOWN: usize = 200;
 
@@ -42,6 +46,10 @@ pub struct ConflictView {
     focus: FocusHandle,
     /// The dialog is a window of its own (see [`show_windowed`]).
     windowed: bool,
+    /// "Copying", "Moving"…, as the operation's title begins.
+    verb: Option<String>,
+    /// The W11 style is on: drawn as Windows 11 has it, and what its comparison keeps.
+    compare: Option<w11::Compare>,
 }
 
 /// The window the question belongs to, the dialog, what had the keyboard before it, and the dialog's own window when it has one.
@@ -88,9 +96,12 @@ pub fn show_shared(list: Vec<Conflict>, reply: Rc<RefCell<Option<Reply>>>, windo
         }
         let restore = window.focused(cx);
         let n = list.len();
+        let verb = crate::status_center::verb_of(&r2, cx);
+        let w11 = crate::settings::w11_edition() >= crate::fork_run::W11_FILES;
         let chosen = cx.global::<crate::settings::Settings>().conflict_in_dialog.then(|| crate::transfer_view::primary_answer(cx));
         let hl = first_highlight(chosen, list.iter().any(cloud_folder));
-        let view = cx.new(|cx| ConflictView { list, choice: vec![Resolve::KeepBoth; n], each: false, hl, reply: r2, focus: cx.focus_handle(), windowed: false });
+        let hl = if w11 { w11::first(hl) } else { hl };
+        let view = cx.new(|cx| ConflictView { list, choice: vec![Resolve::KeepBoth; n], each: false, hl, reply: r2, focus: cx.focus_handle(), windowed: false, verb, compare: w11.then(|| w11::Compare::new(n, cx)) });
         window.focus(&view.read(cx).focus.clone(), cx);
         let hwnd = crate::look::window::hwnd_of(window);
         let cover = rf_win::desktop::cover::is_cover(hwnd);
@@ -257,7 +268,7 @@ fn first_highlight(chosen: Option<crate::settings::ConflictPrimary>, folder_conf
 impl ConflictView {
     /// The widest this dialog gets, and the width of its own window: only several items have the list.
     fn own_width(&self) -> f32 {
-        if self.list.len() == 1 { BIG_W } else { LIST_W }
+        if self.list.len() == 1 && self.compare.is_none() { BIG_W } else { LIST_W }
     }
 
     fn send(&mut self, answer: Option<Vec<Resolve>>) {
@@ -294,12 +305,17 @@ impl ConflictView {
             Some(r) => self.all(r, window, cx),
             None => {
                 self.each = true;
+                self.open_compare(cx);
                 cx.notify();
             }
         }
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.w11_key(ev.keystroke.key.as_str(), cx) {
+            cx.stop_propagation();
+            return;
+        }
         let first = usize::from(self.list.iter().any(cloud_folder));
         let end = BIG.len() - usize::from(self.list.len() == 1);
         match ev.keystroke.key.as_str() {
@@ -362,6 +378,14 @@ fn side(p: &Palette, title: &str, size: u64, is_dir: bool, time: Option<SystemTi
         .when(newer, |d| d.child(div().flex_shrink_0().px_1().rounded(px(3.)).bg(p.hover).text_color(p.accent).child(t!("daha yeni"))))
 }
 
+/// The folder the items come from, or (`dst`) go to.
+fn place(c: Option<&Conflict>, dst: bool) -> String {
+    if let Some(p) = c.and_then(|c| rf_core::hyperdrive::CloudPath::parse(if dst { &c.dst } else { &c.src })).and_then(|p| p.parent()) {
+        return p.name().to_owned();
+    }
+    c.and_then(|c| if dst { c.dst.parent() } else { c.src.parent() }).map(rf_core::history::display_name).unwrap_or_default()
+}
+
 fn newer_flags(c: &Conflict) -> (bool, bool) {
     match (c.src_time, c.dst_time) {
         (Some(a), Some(b)) => (a > b, b > a),
@@ -385,7 +409,17 @@ fn big_text(r: Option<&Resolve>, one: bool) -> (&'static str, &'static str) {
 /// Replace, skip and keep both, for the question of a paste whose items are not files yet (`prompt::pick_big`).
 #[cfg(windows)]
 pub(crate) fn answers(one: bool) -> Vec<(SharedString, L, SharedString)> {
-    BIG.iter().filter(|(r, _)| r.is_some()).map(|(r, icon)| (r.as_ref(), *icon)).map(|(r, icon)| (big_text(r, one).0.into(), icon, big_text(r, one).1.into())).collect()
+    let mut all: Vec<(SharedString, L, SharedString)> =
+        BIG.iter().filter(|(r, _)| r.is_some()).map(|(r, icon)| (r.as_ref(), *icon)).map(|(r, icon)| (big_text(r, one).0.into(), icon, big_text(r, one).1.into())).collect();
+    if crate::settings::w11_edition() >= crate::fork_run::W11_FILES {
+        for (answer, label) in all.iter_mut().zip(w11::labels(one)) {
+            answer.0 = label.into();
+        }
+        for (answer, icon) in all.iter_mut().zip([L::Check, L::Undo2, L::Files]) {
+            (answer.1, answer.2) = (icon, SharedString::default());
+        }
+    }
+    all
 }
 
 impl ConflictView {
@@ -511,16 +545,15 @@ fn button(p: &Palette, id: &'static str, text: &'static str, primary: bool) -> S
 
 impl Render for ConflictView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.compare.is_some() {
+            return self.w11_layer(window, cx);
+        }
         let p = Palette::for_window(window);
         let n = self.list.len();
         let folders = self.list.iter().any(cloud_folder);
-        let place = |c: Option<&Conflict>, dst: bool| {
-            if let Some(p) = c.and_then(|c| rf_core::hyperdrive::CloudPath::parse(if dst { &c.dst } else { &c.src })).and_then(|p| p.parent()) {
-                return p.name().to_owned();
-            }
-            c.and_then(|c| if dst { c.dst.parent() } else { c.src.parent() }).map(rf_core::history::display_name).unwrap_or_default()
-        };
         let route = format!("{} → {}", place(self.list.first(), false), place(self.list.first(), true));
+        // (whether they are copied or moved: "Replace" means something else for each)
+        let route = self.verb.as_ref().map_or_else(|| route.clone(), |verb| format!("{verb} · {route}"));
         let title = if n == 1 { t!("Bu ad hedefte zaten var").to_string() } else { format!("{} {}", n, t!("öğe hedefte zaten var")) };
 
         // a single clash: both versions side by side under the title
@@ -638,6 +671,7 @@ impl Render for ConflictView {
                         if windowed { el.opacity(t) } else { el.opacity(t).mt(px(10. * (1. - t))) }
                     }),
             )
+            .into_any_element()
     }
 }
 

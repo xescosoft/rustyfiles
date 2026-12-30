@@ -2,7 +2,7 @@
 //! they turn are the original's own (`run_mode`, the theme folders); only the choosing is ours:
 //! * "always on": the program starts with Windows, opens folders and Win+E, and its Dock stands in for the taskbar. Off, folders are
 //!   Explorer's again and a Dock that is switched on is there only while a window of the program is open;
-//! * the W11 style (`brands/themes/w11`), close to Windows 11, and light windows over Remote Desktop.
+//! * the styles (`brands/themes`), each with a list of settings of its own, and light windows over Remote Desktop.
 //!
 //! Explorer's process stays underneath either way: Windows' own Settings, dialogs and Store apps need it.
 
@@ -26,6 +26,10 @@ struct Texts {
     look: &'static str,
     look_why: &'static str,
     look_newer: &'static str,
+    original: &'static str,
+    original_why: &'static str,
+    xescosoft: &'static str,
+    xescosoft_why: &'static str,
     familiar: &'static str,
     familiar_why: &'static str,
     dock: &'static str,
@@ -47,6 +51,10 @@ const CA: Texts = Texts {
     look: "Estil W11",
     look_why: "Colors, lateral, cerca i mides com els de Windows 11. En desactivar-ho tornen els teus ajustos.",
     look_newer: "En aquesta versió l'estil porta novetats. Desactiva'l i torna'l a activar per tenir-les.",
+    original: "Estil original",
+    original_why: "L'aspecte i la distribució de rustyfiles, d'Özer Güzel, amb els teus ajustos.",
+    xescosoft: "Estil Xescosoft",
+    xescosoft_why: "L'aspecte original amb les nostres millores: progrés en finestra, preguntes més clares i botó d'Inici blanc.",
     familiar: "Estil Familiar",
     familiar_why: "Colors i mides com els de Windows 11, amb les icones pròpies del programa. En desactivar-ho tornen els teus ajustos.",
     dock: "Dock com el de Windows 11",
@@ -68,6 +76,10 @@ const ES: Texts = Texts {
     look: "Estilo W11",
     look_why: "Colores, lateral, búsqueda y medidas como los de Windows 11. Al desactivarlo vuelven tus ajustes.",
     look_newer: "En esta versión el estilo trae novedades. Desactívalo y vuelve a activarlo para tenerlas.",
+    original: "Estilo original",
+    original_why: "El aspecto y la distribución de rustyfiles, de Özer Güzel, con tus ajustes.",
+    xescosoft: "Estilo Xescosoft",
+    xescosoft_why: "El aspecto original con nuestras mejoras: progreso en ventana, preguntas más claras y botón de Inicio blanco.",
     familiar: "Estilo Familiar",
     familiar_why: "Colores y medidas como los de Windows 11, con los iconos propios del programa. Al desactivarlo vuelven tus ajustes.",
     dock: "Dock como el de Windows 11",
@@ -89,6 +101,10 @@ const EN: Texts = Texts {
     look: "W11 style",
     look_why: "Colours, sidebar, search and sizes like Windows 11's. Turning it off gives your own settings back.",
     look_newer: "This version has something new in the style. Turn it off and on again to get it.",
+    original: "Original style",
+    original_why: "The look and arrangement of rustyfiles, by Özer Güzel, with your own settings.",
+    xescosoft: "Xescosoft style",
+    xescosoft_why: "The original look with our additions: progress in a window, clearer questions and a white Start button.",
     familiar: "Familiar style",
     familiar_why: "Colours and sizes like Windows 11's, with the program's own icons. Turning it off gives your own settings back.",
     dock: "Dock like Windows 11's",
@@ -187,26 +203,32 @@ fn add_dock_and_start(cx: &mut App) {
 
 // ---------------------------------------------------------------- the W11 style
 
-/// A look for people used to Windows, one or the other: Windows 11's with its icons, or its colours with the program's own icons.
+/// A style over the original's look, one at a time. Another one is a line in each `match` here and a folder in `brands/themes`:
+/// * Xescosoft: the original's look, with what this fork adds;
+/// * W11: Windows 11's, with its icons;
+/// * Familiar: Windows 11's colours with the program's own icons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Look {
+    Xescosoft,
     W11,
     Familiar,
 }
 
 impl Look {
-    const ALL: [Look; 2] = [Look::W11, Look::Familiar];
+    const ALL: [Look; 3] = [Look::Xescosoft, Look::W11, Look::Familiar];
 
-    /// Its theme folder's name.
-    fn folder(self) -> &'static str {
+    /// Its theme folder's name. Without one the theme is the user's own.
+    fn folder(self) -> Option<&'static str> {
         match self {
-            Look::W11 => "W11",
-            Look::Familiar => "Familiar",
+            Look::Xescosoft => None,
+            Look::W11 => Some("W11"),
+            Look::Familiar => Some("Familiar"),
         }
     }
 
     fn settings(self) -> &'static str {
         match self {
+            Look::Xescosoft => XESCOSOFT_SETTINGS,
             Look::W11 => LOOK_SETTINGS,
             Look::Familiar => FAMILIAR_SETTINGS,
         }
@@ -215,12 +237,15 @@ impl Look {
 
 /// Raised whenever the window's part of `settings.toml` or the theme changes. An update never changes how the program looks: who has
 /// an earlier edition on is told that there is a newer one (`look_card`).
-const EDITION: u8 = 3;
+const EDITION: u8 = 4;
+/// The edition that brought Windows' pictures for the network's items and its question about names that already exist.
+pub(crate) const W11_FILES: u8 = 4;
 /// The Start button's picture, in the settings folder: four blue squares of our own drawing.
 const START: &str = "start-w11.svg";
 const START_PICTURE: &str = include_str!("../../../brands/themes/w11/start.svg");
 const LOOK_THEME: &str = include_str!("../../../brands/themes/w11/theme.toml");
 const LOOK_SETTINGS: &str = include_str!("../../../brands/themes/w11/settings.toml");
+const XESCOSOFT_SETTINGS: &str = include_str!("../../../brands/themes/xescosoft/settings.toml");
 const FAMILIAR_SETTINGS: &str = include_str!("../../../brands/themes/familiar/settings.toml");
 /// The user's own values of what the look changes, in the settings folder while it is on.
 const BEFORE: &str = "familiar-before.toml";
@@ -277,9 +302,9 @@ fn own_values(now: toml::Table, kept: Option<toml::Table>) -> toml::Table {
 fn set_look(to: Option<Look>, cx: &mut App) {
     let (Some(themes), Some(before)) = (crate::themes::dir(), settings::app_dir().map(|d| d.join(BEFORE))) else { return };
     let s = cx.global::<Settings>();
-    // (the keys of both: what one look changes and the other does not goes back to the user's own)
-    let mut keys = look_values(Look::W11);
-    keys.extend(look_values(Look::Familiar));
+    // (the keys of all: what one look changes and another does not goes back to the user's own)
+    let mut keys = toml::Table::new();
+    Look::ALL.iter().for_each(|l| keys.extend(look_values(*l)));
     let (was_on, dock_stays, theme_now) = (look_on(s).is_some(), s.dock_w11, s.theme_folder.clone());
     let mut now = values_of(s, &keys);
     now.insert("theme_folder".into(), theme_now.clone().into());
@@ -289,9 +314,10 @@ fn set_look(to: Option<Look>, cx: &mut App) {
             .spawn(async move {
                 let kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str::<toml::Table>(&t).ok());
                 if let Some(look) = to {
-                    let folder = themes.join(look.folder());
-                    std::fs::create_dir_all(&folder)?;
-                    std::fs::write(folder.join("theme.toml"), LOOK_THEME)?;
+                    if let Some(folder) = look.folder().map(|f| themes.join(f)) {
+                        std::fs::create_dir_all(&folder)?;
+                        std::fs::write(folder.join("theme.toml"), LOOK_THEME)?;
+                    }
                     let mut own = own_values(now, kept);
                     std::fs::write(&before, toml::to_string(&own).unwrap_or_default())?;
                     own.extend(look_values(look));
@@ -306,8 +332,8 @@ fn set_look(to: Option<Look>, cx: &mut App) {
             Ok(mut values) => {
                 // (an earlier version kept the Dock's values here too: they go back with the look, unless the Dock has its own now)
                 values.retain(|k, _| !is_dock(k) || !dock_stays && to.is_none() && was_on);
-                let theme = match (to, values.remove("theme_folder")) {
-                    (Some(look), _) => look.folder().to_string(),
+                let theme = match (to.and_then(Look::folder), values.remove("theme_folder")) {
+                    (Some(folder), _) => folder.to_string(),
                     // (another theme picked while the look was on is the user's choice: it stays)
                     _ if !is_look(&theme_now) => theme_now,
                     (None, Some(toml::Value::String(theme))) => theme,
@@ -318,8 +344,12 @@ fn set_look(to: Option<Look>, cx: &mut App) {
                         *s = new;
                     }
                     s.w11_look = if to == Some(Look::W11) { EDITION } else { 0 };
+                    s.xescosoft_look = to == Some(Look::Xescosoft);
                 });
-                crate::theme_bundle::select(theme, cx);
+                // (picked again, a theme would put its own background back over the user's)
+                if theme != cx.global::<Settings>().theme_folder {
+                    crate::theme_bundle::select(theme, cx);
+                }
             }
             Err(e) => log::warn!("the look could not be written: {e}"),
         });
@@ -370,7 +400,7 @@ fn set_dock(on: bool, cx: &mut App) {
 /// Whether `icon` is the brand's logo as 1.3.5.1's style put it on the Start button: its place, and nothing but that picture in it.
 fn is_old_start_logo(icon: &str, themes: &Path, logo: Option<&str>) -> bool {
     let (icon, Some(logo)) = (Path::new(icon), logo) else { return false };
-    Look::ALL.iter().any(|l| icon == themes.join(l.folder()).join("start.svg")) && std::fs::read(icon).is_ok_and(|b| b == logo.as_bytes())
+    Look::ALL.iter().filter_map(|l| l.folder()).any(|f| icon == themes.join(f).join("start.svg")) && std::fs::read(icon).is_ok_and(|b| b == logo.as_bytes())
 }
 
 /// The one thing an update changes by itself: the user did not choose that logo, the style of 1.3.5.1 brought it. The four squares take
@@ -388,16 +418,30 @@ pub(crate) fn drop_old_start_logo(cx: &mut App) {
 }
 
 fn is_look(theme: &str) -> bool {
-    Look::ALL.iter().any(|l| theme == l.folder())
+    Look::ALL.iter().any(|l| l.folder() == Some(theme))
 }
 
 /// The look that is on. Familiar has no mark in the settings but its theme.
 fn look_on(s: &Settings) -> Option<Look> {
     if s.w11_look != 0 {
         Some(Look::W11)
+    } else if s.xescosoft_look {
+        Some(Look::Xescosoft)
     } else {
-        (s.theme_folder == Look::Familiar.folder()).then_some(Look::Familiar)
+        (Some(s.theme_folder.as_str()) == Look::Familiar.folder()).then_some(Look::Familiar)
     }
+}
+
+/// Whether one of our styles is on: without one, what the original asks looks as the original draws it.
+pub(crate) fn styled(cx: &App) -> bool {
+    look_on(cx.global::<Settings>()).is_some()
+}
+
+/// The Start button's picture. The blue squares come with the Dock like Windows 11's; the Xescosoft style keeps the original's white
+/// one there. A picture the user picked is always theirs.
+pub(crate) fn start_picture(s: &Settings) -> &str {
+    let squares = Path::new(&s.dock_start_icon).file_name().is_some_and(|n| n == START);
+    if squares && look_on(s) == Some(Look::Xescosoft) { "" } else { &s.dock_start_icon }
 }
 
 /// From the first window on, the session is watched for Remote Desktop.
@@ -445,15 +489,27 @@ pub(crate) fn battery_card(p: &Palette, s: &Settings) -> AnyElement {
     card(p, L::BatteryLow, t.battery, Some(t.battery_why), switch("fork-battery", p, on, flip))
 }
 
-/// The looks' switches: here, and first on the page of the themes, where people look for them. One turns the other off.
-pub(crate) fn look_cards(p: &Palette, s: &Settings) -> [AnyElement; 2] {
+/// The looks' switches: here, and first on the page of the themes, where people look for them. One turns the others off, and the
+/// original's is on while none of ours is.
+pub(crate) fn look_cards(p: &Palette, s: &Settings) -> [AnyElement; 4] {
     let (t, now) = (texts(), look_on(s));
     let one = |look: Look, id: &'static str, title: &'static str, why: &'static str| {
         let on = now == Some(look);
         card(p, L::Palette, title, Some(why), switch(id, p, on, move |_, cx| set_look((!on).then_some(look), cx)))
     };
     let why = if now == Some(Look::W11) && s.w11_look < EDITION { t.look_newer } else { t.look_why };
-    [one(Look::W11, "fork-look", t.look, why), one(Look::Familiar, "fork-familiar", t.familiar, t.familiar_why)]
+    let original = now.is_none();
+    let back = switch("fork-original", p, original, move |_, cx| {
+        if !original {
+            set_look(None, cx)
+        }
+    });
+    [
+        card(p, L::Palette, t.original, Some(t.original_why), back),
+        one(Look::Xescosoft, "fork-xescosoft", t.xescosoft, t.xescosoft_why),
+        one(Look::W11, "fork-look", t.look, why),
+        one(Look::Familiar, "fork-familiar", t.familiar, t.familiar_why),
+    ]
 }
 
 /// The Dock's own switch: beside the style's, and with the Dock's look.
@@ -480,7 +536,15 @@ pub(crate) fn look_items(cx: &App) -> Vec<crate::fluent_menu::Item> {
         let on = now == Some(look);
         Item::action(title, MenuIcon::Lucide(L::Palette), move |_, cx| set_look((!on).then_some(look), cx)).checked(on)
     };
+    let original = now.is_none();
     vec![
+        Item::action(t.original, MenuIcon::Lucide(L::Palette), move |_, cx| {
+            if !original {
+                set_look(None, cx)
+            }
+        })
+        .checked(original),
+        look(Look::Xescosoft, t.xescosoft),
         look(Look::W11, t.look),
         look(Look::Familiar, t.familiar),
         Item::action(t.dock, MenuIcon::Lucide(L::PanelBottom), move |_, cx| set_dock(!dock, cx)).checked(dock),
@@ -558,7 +622,9 @@ mod tests {
         assert!(dock.len() > 20 && !dock.contains_key("dock_enabled"), "the look never turns the Dock on");
         look.extend(dock);
         look.extend(familiar);
+        look.extend(look_values(Look::Xescosoft));
         look.extend(look_values(Look::W11));
+        assert!(Look::ALL.iter().all(|l| values_of(&with(&Settings::default(), &look_values(*l)).unwrap(), &look_values(*l)) == look_values(*l)));
         assert_eq!(values_of(&Settings::default(), &look).len(), look.len(), "every value has one of the user's to go back to");
         let own = Settings { dock_enabled: true, show_statusbar: false, dock_icon_gap: 7, ..Default::default() };
         let before = values_of(&own, &look);
@@ -572,7 +638,7 @@ mod tests {
     #[test]
     fn the_look_is_a_theme_with_both_palettes() {
         assert!(crate::themes::parse(LOOK_THEME).unwrap().has_both_palettes());
-        assert!([Look::W11, Look::Familiar].iter().all(|l| crate::themes_market::valid_id(l.folder())));
+        assert!(Look::ALL.iter().filter_map(|l| l.folder()).all(crate::themes_market::valid_id));
     }
 
     /// What the user had before the first edition comes back after an update, also what only the newer edition changes.
@@ -601,6 +667,15 @@ mod tests {
         assert!(!old(&ours, Some("another")), "the user's own picture in that place");
         assert!(!old(&dir.join("mine.svg"), Some("logo")) && !old(Path::new(""), Some("logo")) && !old(&ours, None));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_xescosoft_style_keeps_the_white_start_button_and_the_users_picture() {
+        let squares = format!(r"C:\x\{START}");
+        let s = Settings { xescosoft_look: true, dock_start_icon: squares.clone(), ..Default::default() };
+        assert_eq!((look_on(&s), start_picture(&s)), (Some(Look::Xescosoft), ""));
+        assert_eq!(start_picture(&Settings { dock_start_icon: r"C:\x\mine.png".into(), ..s.clone() }), r"C:\x\mine.png");
+        assert_eq!(start_picture(&Settings { xescosoft_look: false, ..s }), squares);
     }
 
     #[test]

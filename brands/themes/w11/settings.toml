@@ -29,6 +29,8 @@ toolbar_hidden = ["props", "filter"]  # File Explorer's bar has no properties or
 tab_terminal_button = false           # no terminal button on the tab
 preview_open = false                  # the preview pane starts closed, as File Explorer comes
 date_format = "system"                # dates as Windows writes them, not "2 minutes ago"
+transfer_progress = "window"          # copies and moves show in a window of their own, with Windows' graph
+conflict_in_dialog = true             # names that already exist are asked about in a dialog
 
 # ---- Dock: one bar like Windows 11's taskbar
 dock_position = "bottom"              # at the bottom

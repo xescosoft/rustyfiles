@@ -1,0 +1,6 @@
+# "Xescosoft": the original's look and arrangement with what this fork adds. No theme folder and no colours of its own: the user's stay.
+# Put in and taken out as the W11 style's (crates/rf-app/src/fork_run.rs). What is not a setting follows `xescosoft_look`: the answers
+# to a paste one under the other, and the original's white Start picture also with the Dock like Windows 11's.
+
+transfer_progress = "window"          # copies and moves show in a window of their own
+conflict_in_dialog = true             # names that already exist are always asked about in the middle of the window
