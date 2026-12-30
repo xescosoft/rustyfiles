@@ -13791,7 +13791,8 @@ fn ask_drop(sources: Vec<PathBuf>, dest: PathBuf, after: Box<dyn FnOnce(Vec<Path
         items.push(fluent_menu::Item::action(t!("İptal"), crate::fork_right_drag::icon(L::X), |_, _| {}));
         let _ = cx.update(|cx| {
             let _ = handle.update(cx, |_, window, cx| {
-                fluent_menu::show(fluent_menu::Menu { quick: Vec::new(), items }, at, window, cx);
+                let menu = fluent_menu::show(fluent_menu::Menu { quick: Vec::new(), items }, at, window, cx);
+                fluent_menu::keep_after_drag(menu, cx);
             });
         });
     })

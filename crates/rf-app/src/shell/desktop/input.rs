@@ -491,7 +491,8 @@ impl DesktopView {
         ];
         // (once this update of the desktop is over)
         window.defer(cx, move |window, cx| {
-            fluent_menu::show_on_desktop(Menu { quick: Vec::new(), items }, point(px(x), px(y)), window, cx);
+            let menu = fluent_menu::show_on_desktop(Menu { quick: Vec::new(), items }, point(px(x), px(y)), window, cx);
+            fluent_menu::keep_after_drag(menu, cx);
         });
     }
 
@@ -823,7 +824,8 @@ impl DesktopView {
                 items.splice(0..0, programs(cx).await);
             }
             let _ = cx.update(|window, cx| {
-                fluent_menu::show_on_desktop(Menu { quick: Vec::new(), items }, at, window, cx);
+                let menu = fluent_menu::show_on_desktop(Menu { quick: Vec::new(), items }, at, window, cx);
+                fluent_menu::keep_after_drag(menu, cx);
             });
         })
         .detach();

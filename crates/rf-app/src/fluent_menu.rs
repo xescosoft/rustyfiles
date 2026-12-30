@@ -817,6 +817,41 @@ fn watch_orphan(view: Entity<MenuView>, cx: &mut App) {
     .detach();
 }
 
+/// This fork: a menu that opened by itself after a drag, with no press on our window just before. The window under it may not be the one
+/// in front (the desktop never is), so Windows can leave another program there, and the watch above then put the menu away while the
+/// pointer was on its way to a row. The menu is brought to the front; if Windows refuses, it stays as a passive one, until a row is
+/// chosen or something else is pressed.
+#[cfg(windows)]
+pub(crate) fn keep_after_drag(view: Entity<MenuView>, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        // (the menu's window asks for the front itself, a moment after it opened)
+        for wait in [60, 200] {
+            cx.background_executor().timer(Duration::from_millis(wait)).await;
+            let done = cx.update(|cx| {
+                let Some(h) = host(cx).filter(|h| h.view == view && h.popup) else { return true };
+                if h.passive || front_is_ours() || capture_in_front() {
+                    return false;
+                }
+                let first = h.wins.borrow().first().map(|w| w.0);
+                let hwnd = first.and_then(|w| w.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok()).unwrap_or(0);
+                if hwnd != 0 {
+                    rf_win::window::bring_to_front_quietly(hwnd);
+                }
+                let ours = front_is_ours();
+                log::info!("menu: not in front after a drag; brought there: {ours}");
+                if !ours {
+                    cx.set_global(Host(Some(HostState { passive: true, ..h })));
+                }
+                false
+            });
+            if done {
+                return;
+            }
+        }
+    })
+    .detach();
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AfterClose {
     Restore,
