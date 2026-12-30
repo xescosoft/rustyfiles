@@ -163,6 +163,8 @@ pub(super) struct Drag {
     pub over: Option<Over>,
     /// Every dragged item is a file or folder on the disk (so it can be handed to a folder or leave the window).
     pub files: bool,
+    /// Made with the right button: where it ends is asked about first.
+    pub right: bool,
 }
 
 /// New, pasted or dropped items that are to stand next to the point the user asked for them at (see `rf_core::desktop::arrival`),

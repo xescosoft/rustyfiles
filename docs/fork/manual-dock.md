@@ -152,7 +152,8 @@ Té les vostres icones i el vostre fons de pantalla. Per veure'l:
 - premeu **Windows+D**.
 
 Si arrossegueu una icona amb el **botó dret**, en deixar-la anar surt un menú: **Copia aquí**, **Mou aquí**, **Crea dreceres aquí** o
-**Cancel·la**. A les carpetes del programa funciona igual.
+**Cancel·la**. A les carpetes del programa funciona igual. La paperera i les altres icones de Windows només es
+poden moure de lloc. En deixar una icona, va al lloc lliure més proper.
 
 Les opcions són a **Dock i escriptori → Escriptori**. Si les icones us surten desordenades, allà hi ha **Copia la disposició de l'escriptori de Windows**.
 

@@ -130,6 +130,20 @@ pub fn drag_out_with_picture(owner: HWND, ui_thread: u32, items: &[PathBuf], pic
     drag_data(owner, ui_thread, data, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK)
 }
 
+/// [`drag_out_with_picture`] for items that may only be copied or linked to, never moved ([`drag_out_copy_only`]).
+pub fn drag_out_copy_only_with_picture(owner: HWND, ui_thread: u32, items: &[PathBuf], picture: Option<(crate::thumbs::Bgra, (i32, i32))>) -> anyhow::Result<DROPEFFECT> {
+    let data = data_object(items)?;
+    if let Some((bgra, grab)) = picture
+        && let Err(e) = set_picture(&data, &bgra, grab)
+    {
+        log::warn!("drag: our own picture was not taken: {e:#}");
+    }
+    mark_copy_only(items, DRAG_LIMIT);
+    let r = drag_data(owner, ui_thread, data, DROPEFFECT_COPY | DROPEFFECT_LINK);
+    mark_copy_only(items, AFTER_DRAG);
+    r
+}
+
 /// Puts `bgra` into `data` as the picture of its drag. The pixels go in as they are: Windows multiplies them by their alpha itself.
 fn set_picture(data: &IDataObject, bgra: &crate::thumbs::Bgra, grab: (i32, i32)) -> anyhow::Result<()> {
     let (w, h) = (bgra.width as i32, bgra.height as i32);

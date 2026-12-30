@@ -387,8 +387,8 @@ impl DesktopView {
             }
             return;
         }
-        let left = ev.pressed_button == Some(MouseButton::Left);
-        if !left {
+        let held = if self.drag.as_ref().is_some_and(|d| d.right) { MouseButton::Right } else { MouseButton::Left };
+        if ev.pressed_button != Some(held) {
             self.cancel_pointer(cx);
             return;
         }
@@ -445,25 +445,54 @@ impl DesktopView {
         let start = self.map.to_canvas(f32::from(press.at.x), f32::from(press.at.y));
         self.sel.drag_began();
         self.drag_icons.clear();
-        self.drag = Some(Drag { ids, grabbed: press.id, start, cur: start, over: None, files });
+        self.drag = Some(Drag { ids, grabbed: press.id, start, cur: start, over: None, files, right: false });
         cx.notify();
     }
 
     /// The system's drag from the first move: only it tells the drop, here or in another program, which button it was made with. Icons
-    /// that are no files (This PC, the bin), and files nothing may be moved from, are not dragged: the button still opens their menu.
+    /// that are no files (This PC, the bin) have nothing to hand over: they are dragged on the desktop alone (`ask_icons`).
     fn begin_right_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((id, at)) = self.right_press.clone() else { return };
         let ids = self.sel.drag_ids(&id, &self.placed);
         let files = !ids.is_empty() && ids.iter().all(|i| self.item(i).is_some_and(|it| !it.is_virtual()));
-        if !files || self.read_only() || self.under_public(&self.paths_of(&ids)) {
+        if ids.is_empty() || (files && self.read_only()) {
             return;
         }
         self.right_press = None;
         self.sel.drag_began();
         self.drag_icons.clear();
         let start = self.map.to_canvas(f32::from(at.x), f32::from(at.y));
-        self.drag = Some(Drag { ids, grabbed: id, start, cur: start, over: None, files });
-        self.leave_window_with_the_drag(window, cx);
+        self.drag = Some(Drag { ids, grabbed: id, start, cur: start, over: None, files, right: true });
+        if files {
+            self.leave_window_with_the_drag(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Icons that are no files let go with the right button: Move here, or Cancel.
+    fn ask_icons(&mut self, d: Drag, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::fluent_menu::{self, Item, Menu};
+        use rf_ui::IconName as L;
+        let over = d.over.clone().or_else(|| self.over_at(d.cur, &d.ids));
+        let moves = self.map.contains(d.cur) && matches!(drop::decide_icons(&d.ids, &Where { over: over.as_ref(), cell: self.grid.as_ref().and_then(|g| g.snap(d.cur.0, d.cur.1, true)).map(|(c, _, _)| c) }, d.files, self.read_only()), DropAction::MoveIcons { .. });
+        if !moves {
+            return self.finish_drag(d, window, cx);
+        }
+        let (x, y) = self.map.to_window(d.cur.0, d.cur.1);
+        let (me, d) = (cx.entity().downgrade(), std::cell::RefCell::new(Some(d)));
+        let items = vec![
+            Item::action(crate::t!("Buraya taşı"), crate::fork_right_drag::icon(L::Scissors), move |window, cx| {
+                let Some(d) = d.borrow_mut().take() else { return };
+                let _ = me.update(cx, |v, cx| v.finish_drag(d, window, cx));
+            })
+            .strong(true),
+            Item::Separator,
+            Item::action(crate::t!("İptal"), crate::fork_right_drag::icon(L::X), |_, _| {}),
+        ];
+        // (once this update of the desktop is over)
+        window.defer(cx, move |window, cx| {
+            fluent_menu::show_on_desktop(Menu { quick: Vec::new(), items }, point(px(x), px(y)), window, cx);
+        });
     }
 
     /// The pointer left the window with files in the drag: the system's drag takes over (as in the file list), so that other programs
@@ -478,8 +507,10 @@ impl DesktopView {
         if paths.is_empty() {
             return;
         }
-        // a drag out can MOVE files, and nothing is moved out of the Public Desktop from here
-        if self.under_public(&paths) {
+        // a drag out can MOVE files, and nothing is moved out of the Public Desktop from here. One with the right button asks, and copies
+        // or makes shortcuts of them.
+        let public = self.under_public(&paths);
+        if public && !d.right {
             self.refuse(Refusal::NotYours, cx);
             return;
         }
@@ -499,7 +530,8 @@ impl DesktopView {
                 })
                 .collect();
             let picture = drag_picture::compose(&pieces, start);
-            if let Err(e) = rf_win::dnd::drag_out_with_picture(owner, ui_thread, &paths, picture) {
+            let drag = if public { rf_win::dnd::drag_out_copy_only_with_picture } else { rf_win::dnd::drag_out_with_picture };
+            if let Err(e) = drag(owner, ui_thread, &paths, picture) {
                 log::warn!("desktop drag out: {e:#}");
             }
         });
@@ -511,6 +543,12 @@ impl DesktopView {
             self.show_item_menu(window, cx);
             cx.notify();
             return;
+        }
+        if let Some(d) = self.drag.take_if(|d| d.right) {
+            if ev.button == MouseButton::Right {
+                self.ask_icons(d, window, cx);
+            }
+            return cx.notify();
         }
         if ev.button != MouseButton::Left {
             return;
@@ -758,11 +796,13 @@ impl DesktopView {
             DropAction::HandTo { target, .. } => self.path_of(target),
             _ => self.backend.as_ref().and_then(|b| b.target_dir()),
         };
-        let moves = (own && matches!(action, DropAction::MoveIcons { .. }))
+        // (the desktop's own icons only change their place: also where the files themselves may not be moved, on the Public Desktop)
+        let icons = own && matches!(action, DropAction::MoveIcons { .. });
+        let moves = icons
             || dest.as_ref().is_some_and(|d| crate::ops::drop_transfer(&paths, d, false, false) == rf_win::fileops::Transfer::Move);
         let programs = dest.map(|d| crate::fork_right_drag::ask_programs(&paths, &d, cx));
         let mut items = vec![row(crate::t!("Buraya kopyala"), L::Copy, (true, false, false)).strong(!moves)];
-        if allowed & dnd_hint::MOVE != 0 {
+        if icons || allowed & dnd_hint::MOVE != 0 {
             items.push(row(crate::t!("Buraya taşı"), L::Scissors, (false, true, false)).strong(moves));
         }
         if allowed & dnd_hint::LINK != 0 {
