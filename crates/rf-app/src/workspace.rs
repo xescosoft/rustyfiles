@@ -62,6 +62,8 @@ mod drive_picker;
 // the bookmarks bar under the address bar (setting `bookmarks_bar`, issue 694)
 #[path = "fork_search.rs"]
 mod fork_search;
+#[path = "fork_picker.rs"]
+pub(crate) mod fork_picker;
 #[path = "bookmarks_bar.rs"]
 mod bookmarks_bar;
 
@@ -7811,6 +7813,10 @@ impl Workspace {
     }
 
     fn render_titlebar(&mut self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        // (the W11 style's Save window: its title, as Windows' own; `fork_picker`)
+        if let Some(title) = self.picker_title() {
+            return p.title_bar(theme::titlebar_h(), title);
+        }
         let popups_open = self.popups_open(cx);
         let vertical_tabs = cx.global::<crate::settings::Settings>().vertical_tabs && self.compact.is_none();
         let vtab_w = if vertical_tabs {
@@ -9686,6 +9692,10 @@ impl Workspace {
         // the bin's list has commands of its own and no folder ones: its bar stands in place of the page's header
         if matches!(self.active_tab().read(cx).location(), Location::RecycleBin) {
             return self.render_bin_commandbar(p, window, cx);
+        }
+        if self.picker.is_some() && fork_picker::windows_dialog() {
+            let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+            return self.render_picker_bar(p, windows_theme, cx);
         }
 
         let tab = self.active_tab().read(cx);
@@ -12089,6 +12099,8 @@ impl Workspace {
         );
         // Files: Settings stays at the bottom of the sidebar, under a divider (unless it is a button of its own, in the address row)
         let settings_on_bar = cx.global::<crate::settings::Settings>().toolbar_extra.iter().any(|k| k == "settings");
+        // (nor in the W11 style's Save window: Windows' own has none)
+        let settings_on_bar = settings_on_bar || self.picker.is_some() && fork_picker::windows_dialog();
         v_flex()
             .w(px(if self.sidebar_rail { RAIL_W } else { self.sidebar_w }))
             .h_full()
@@ -14699,6 +14711,8 @@ impl Render for Workspace {
         let surface = crate::transfer_view::surface(cx.global::<crate::settings::Settings>().transfer_progress, show_statusbar, self.picker.is_some());
         let handle = window.window_handle();
         let strip_due = surface == crate::transfer_view::Surface::Strip && crate::transfer_view::strip_due(&self.ops, handle, cx);
+        // (Windows' own Save window counts nothing at its foot)
+        let show_statusbar = show_statusbar && !(self.picker.is_some() && fork_picker::windows_dialog());
         let show_statusbar = show_statusbar && (strip_due || !matches!(self.active_tab().read(cx).location(), Location::Home | Location::Settings | Location::WhatsNew));
         use crate::settings::BackdropPref;
         // RUSTYFILES_GLASS=1 forces Glass for this run (nothing is saved); a window whose glass failed is on Mica until the setting changes
@@ -15024,8 +15038,11 @@ impl Render for Workspace {
             .then(|| crate::transfer_view::cards(&self.ops, &p, if show_statusbar { 44.0 } else { 12.0 }, handle, cx))
             .flatten();
         let status = self.render_statusbar(&p, strip_bar_w, handle, cx);
-        let footer_w = f32::from(window.viewport_size().width) - content_side_used - 10.0;
+        // (the W11 style's foot goes under the sidebar too, as Windows' own: `fork_picker`)
+        let wide_foot = fork_picker::windows_dialog();
+        let footer_w = f32::from(window.viewport_size().width) - if wide_foot { 0. } else { content_side_used } - 10.0;
         let picker_footer = self.picker.clone().map(|pk| crate::picker::footer(self, &pk, &p, footer_w, window, cx));
+        let (picker_footer, wide_foot) = if wide_foot { (None, picker_footer.map(|foot| Self::wide_foot(foot, cx))) } else { (picker_footer, None) };
         let star_strip = (self.picker.is_none() && crate::installer::star_due(cx.global::<crate::settings::Settings>())).then(|| {
             let action = |id: &'static str, label: &'static str, star: bool| {
                 div()
@@ -16034,6 +16051,7 @@ impl Render for Workspace {
                     .children(bookmarks_bar)
                     .children(top_commandbar)
                     .child(content_area)
+                    .children(wide_foot)
                     .when(!windows_theme && !compact, |d| d.child(div().h(px(8.))));
                 match vertical_rail {
                     Some(rail) => h_flex()

@@ -110,6 +110,7 @@ L'instal·lador normal:
 - No toca el gestor de fitxers per defecte: és un ajust de cada usuari i es tria dins del programa («Activa permanentment», també
   com a casella sense marcar el primer cop).
 - No canvia mai l'aspecte: en una instal·lació nova es veu el del programa original i una actualització deixa el que hi havia.
+  Qui té activat un estil nostre en rep les novetats, però no el que hagi canviat a mà.
   Única excepció: el logo que la 1.3.5.1 posava a l'Inici passa a ser els quatre quadrats.
 - Les dues modalitats s'han de detectar entre elles, per no quedar instal·lades alhora sense voler.
 

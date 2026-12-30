@@ -15,7 +15,7 @@ S'activen des de tres llocs: el menú de la cantonada de la finestra, **Aparenç
 vénen apagats i es veu l'aspecte del programa original.
 
 Va dins del programa, i per tant de l'instal·lador de cada marca. **Actualitzar no canvia mai l'aspecte**, tret del logo que la 1.3.5.1 posava a l'Inici, que passa a ser els quatre quadrats. Si es canvia `theme.toml` o la
-part de finestra de `settings.toml`, cal pujar `EDITION` a `fork_run.rs`: qui ja té l'estil activat veu un avís que hi ha novetats.
+part de finestra de `settings.toml`, cal pujar `EDITION` a `fork_run.rs`. Qui ja té l'estil activat rep les novetats en obrir el programa (`renew_look`): només les claus noves de `settings.toml`, i el tema.
 
 ## Els estils
 

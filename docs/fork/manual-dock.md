@@ -259,13 +259,15 @@ Amb l'Estil W11:
 - El centre de control ensenya sis botons. Per veure'n més, gireu la roda del ratolí a sobre o premeu els punts de la dreta. **Edita el tauler** i la
   captura de pantalla són a l'última pàgina.
 - El clic dret a la barra buida o a un símbol obre el menú curt de Windows. Amb **Maj + clic dret** surt el menú complet del Dock.
+- La finestra d'obrir i desar dels altres programes és com la de Windows 11: títol, **Organitza**, **Carpeta nova**, i a baix el nom, el tipus i els
+  botons. L'Estil Xescosoft en manté la part de dalt i posa el peu ordenat igual.
 
 Amb tots els estils, les icones ocultes surten centrades sobre la fletxa, cinc per fila, i la fletxa gira.
 
 **Inici i Cerca junts amb les aplicacions** els posa a la mateixa fila que les aplicacions i amb la mateixa animació. Es mouen amb elles, al centre
 o a l'esquerra. Funciona amb tots els estils. És a **Aspecte del Dock** i al botó de dalt a l'esquerra. Desactivat, queden separats.
 
-Només hi ha un estil actiu alhora. Si ja teníeu l'Estil W11 d'una versió anterior, desactiveu-lo i torneu-lo a activar per tenir-ne les novetats.
+Només hi ha un estil actiu alhora. En actualitzar el programa, l'estil que tingueu activat rep les novetats tot sol. El que hàgiu canviat a mà es queda com el teniu.
 
 També són a **Aparença** (els estils), a **Aspecte del Dock** (el Dock) i a sota d'**Activa permanentment** (tots).
 
@@ -332,7 +334,7 @@ Activeu **La tecla Windows obre l'Inici de …** i **Fes servir el menú Inici d
 Mireu darrere la fletxa **^**. Comproveu que **Les icones de la safata dels programes al Dock** està activat. Potser cal tancar i tornar a obrir aquell programa.
 
 **He amagat la xarxa o el volum i no sé com recuperar-los.**
-Clic dret en un espai buit de l'illa dreta i marqueu el símbol.
+Clic dret en un espai buit de l'illa dreta, obriu **Icones mostrades** i marqueu el símbol.
 
 **No puc arrossegar les icones.**
 Desactiveu **Bloqueja les icones**.
@@ -341,7 +343,7 @@ Desactiveu **Bloqueja les icones**.
 Si teniu un programa o un joc a pantalla completa, és normal. Si no, mireu si teniu activat **Amaga automàticament el Dock**. Si tampoc, obriu el programa.
 
 **He triat «Surt» al programa i el Dock se n'ha anat.**
-És normal: **Surt** ho tanca tot. El Dock torna quan obriu el programa.
+És normal: **Surt** ho tanca tot. Al menú del Dock només surt amb **Maj + clic dret**. El Dock torna quan obriu el programa.
 
 **La pantalla externa es posa negra en obrir el centre de control.**
 Desactiveu **Brillantor dels monitors externs**.

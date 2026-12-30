@@ -243,8 +243,8 @@ impl Look {
     }
 }
 
-/// Raised whenever the window's part of `settings.toml` or the theme changes. An update never changes how the program looks: who has
-/// an earlier edition on is told that there is a newer one (`look_card`).
+/// Raised whenever the window's part of `settings.toml` or the theme changes. Who has the style on gets what a newer edition brings by
+/// itself (`renew_look`); an update changes nothing for who did not choose it.
 const EDITION: u8 = 4;
 /// The edition that brought Windows' pictures for the network's items and its question about names that already exist.
 pub(crate) const W11_FILES: u8 = 4;
@@ -446,6 +446,48 @@ pub(crate) fn drop_old_start_logo(cx: &mut App) {
         Ok(()) => settings::update(cx, |s| s.dock_start_icon = squares.to_string_lossy().into_owned()),
         Err(e) => log::warn!("the Start button's picture could not be written: {e}"),
     }
+}
+
+/// What a style that is on has got since it was turned on: the settings the version before did not know, which are not among the user's own
+/// kept ones. The rest stays as it is now, also what the user changed meanwhile.
+fn newer_values(look: Look, kept: &toml::Table) -> toml::Table {
+    let mut new = look_values(look);
+    new.retain(|k, _| !kept.contains_key(k));
+    new
+}
+
+/// At the start, before the Dock: the style that is on takes what this version brings to it. The user asked for it: one had to turn the
+/// style off and on again, and nobody knew.
+pub(crate) fn renew_look(cx: &mut App) {
+    let s = cx.global::<Settings>();
+    let (Some(look), Some(themes), Some(before)) = (look_on(s).filter(|_| decides()), crate::themes::dir(), settings::app_dir().map(|d| d.join(BEFORE))) else { return };
+    let kept = std::fs::read_to_string(&before).ok().and_then(|t| toml::from_str::<toml::Table>(&t).ok());
+    let (new, old_edition) = (kept.as_ref().map(|k| newer_values(look, k)).unwrap_or_default(), look == Look::W11 && s.w11_look < EDITION);
+    if new.is_empty() && !old_edition {
+        return;
+    }
+    if let Some(mut kept) = kept.filter(|_| !new.is_empty()) {
+        kept.extend(values_of(s, &new));
+        if let Err(e) = std::fs::write(&before, toml::to_string(&kept).unwrap_or_default()) {
+            log::warn!("the style's news could not be taken: {e}");
+            return;
+        }
+    }
+    if old_edition && s.theme_folder == "W11" {
+        let file = themes.join("W11").join("theme.toml");
+        if std::fs::read(&file).is_ok_and(|t| t != LOOK_THEME.as_bytes()) && std::fs::write(&file, LOOK_THEME).is_ok() {
+            crate::themes::set("");
+            crate::themes::set("W11");
+        }
+    }
+    settings::update(cx, |s| {
+        if let Some(newer) = with(s, &new) {
+            *s = newer;
+        }
+        if old_edition {
+            s.w11_look = EDITION;
+        }
+    });
 }
 
 fn is_look(theme: &str) -> bool {
@@ -742,6 +784,16 @@ mod tests {
         assert_eq!(own_values(now.clone(), None), now);
         assert!(look_on(&Settings { theme_folder: "Familiar".into(), ..Default::default() }) == Some(Look::Familiar) && look_on(&Settings::default()).is_none());
         assert!(look_on(&Settings { w11_look: EDITION, theme_folder: "Other".into(), ..Default::default() }) == Some(Look::W11));
+    }
+
+    #[test]
+    fn a_style_that_is_on_takes_only_what_is_new_in_it() {
+        let mut kept = look_values(Look::W11);
+        assert!(newer_values(Look::W11, &kept).is_empty(), "nothing new: nothing the user changed meanwhile goes back");
+        kept.remove("picker_sidebar_rail");
+        let new = newer_values(Look::W11, &kept);
+        assert_eq!((new.len(), new["picker_sidebar_rail"].as_bool()), (1, Some(false)));
+        assert!(newer_values(Look::Familiar, &look_values(Look::Familiar)).is_empty());
     }
 
     #[test]

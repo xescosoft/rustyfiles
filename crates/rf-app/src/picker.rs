@@ -20,7 +20,7 @@ use crate::folder_view::FolderView;
 use crate::settings::DialogPlacement;
 use crate::t;
 use crate::theme::{self, Palette};
-use crate::workspace::Workspace;
+use crate::workspace::{Workspace, fork_picker};
 
 /// Single-instance message: "pick this pipe's request".
 pub const PICK_PREFIX: &str = "\u{1}pick:";
@@ -226,6 +226,7 @@ fn windows_dialog_button(s: &PickSession, p: &Palette, cx: &mut Context<Workspac
             .border_1()
             .border_color(p.border)
             .bg(p.card_bg)
+            .when(fork_picker::windows_dialog(), |d| d.size(px(32.)).border_0().bg(gpui::transparent_black()))
             .hover(|d| d.bg(p.hover))
             .child(Icon::new(L::AppWindow).size(icon::MD).text_color(p.text_secondary))
             .tooltip(move |_, cx| rf_ui::tooltip::text(&tip, cx))
@@ -270,6 +271,7 @@ fn start_pin(ws: &Workspace, s: &PickSession, p: &Palette, cx: &mut Context<Work
             .border_1()
             .border_color(p.border)
             .bg(p.card_bg)
+            .when(fork_picker::windows_dialog(), |d| d.size(px(32.)).border_0().bg(gpui::transparent_black()))
             .hover(|d| d.bg(p.hover))
             .child(Icon::new(L::Pin).size(icon::MD).text_color(if here { accent } else { icon_color }))
             .tooltip(move |_, cx| rf_ui::tooltip::text(&tip, cx))
@@ -293,6 +295,11 @@ fn mode_title(mode: Mode) -> &'static str {
         Mode::Save => t!("Farklı kaydet"),
         Mode::Folder => t!("Klasör seç"),
     }
+}
+
+/// The window's title: the app's own words, or what the window does.
+pub(crate) fn dialog_title(req: &Request) -> String {
+    if req.title.trim().is_empty() { mode_title(req.mode).to_string() } else { req.title.clone() }
 }
 
 fn ok_label(req: &Request) -> SharedString {
@@ -619,7 +626,7 @@ fn finished_folder(mode: Mode, paths: &[PathBuf]) -> Option<PathBuf> {
 fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) {
     crate::preview_trace::process_facts("picker: window requested");
     let title = {
-        let base = if req.title.trim().is_empty() { mode_title(req.mode).to_string() } else { req.title.clone() };
+        let base = dialog_title(&req);
         if req.app.is_empty() { base } else { format!("{base} — {}", req.app.trim_end_matches(".exe")) }
     };
     let owner = req.owner;
@@ -647,7 +654,8 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) {
     let others: Vec<PathBuf> = crate::workspace::open_folders(cx)
         .into_iter()
         .filter(|p| start_path.as_ref().is_none_or(|s| !s.as_os_str().eq_ignore_ascii_case(p.as_os_str())))
-        .take(MORE_TABS)
+        // (the W11 style has the title there and no tabs, as Windows' own window: `fork_picker`)
+        .take(if fork_picker::windows_dialog() { 0 } else { MORE_TABS })
         .collect();
     let pipe = RefCell::new(Some(pipe));
     let shown_hwnd = Rc::new(Cell::new(0isize));
@@ -681,7 +689,7 @@ fn open_window(pipe: File, req: Request, start: Location, cx: &mut App) {
             }
             // (the box's own words, shown while it is empty: the strip has no label beside it any more)
             let edit_label = if req.mode == Mode::Folder { t!("Klasör:") } else { t!("Dosya adı:") };
-            let hint = edit_label.trim_end_matches(':').to_string();
+            let hint = if fork_picker::worded(cx) { String::new() } else { edit_label.trim_end_matches(':').to_string() };
             let ok_text = ok_label(&req).to_string();
             let (uia_tx, mut uia_rx) = futures::channel::mpsc::unbounded();
             let uia = rf_win::picker_uia::attach(
@@ -1441,7 +1449,7 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
         let filters = s.req.filters.clone();
         let sel = s.filter_ix.get();
         // 36 px like the name field and the buttons beside it; as wide as its column, not over the button beside it (issue 4350)
-        div().w(px(240.)).flex_shrink(1.).min_w(px(64.)).child(crate::select_box::select_box_fill("pick-filter", p, current, 36., move |_| {
+        div().w(px(240.)).when(s.req.mode == Mode::Save && fork_picker::worded(cx), |d| d.w_full()).flex_shrink(1.).min_w(px(64.)).child(crate::select_box::select_box_fill("pick-filter", p, current, if fork_picker::windows_dialog() { 32. } else { 36. }, move |_| {
             filters
                 .iter()
                 .enumerate()
@@ -1456,12 +1464,14 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
                 .collect()
         }))
     });
+    let (windows, worded) = (fork_picker::windows_dialog(), fork_picker::worded(cx));
+    let tall = if windows { 32. } else { 36. };
     let (gap, button_w) = footer_fit(strip_w);
     let tight = button_w < FOOTER_BUTTON_W;
     let button = |id: &'static str, label: SharedString, primary: bool| {
         div()
             .id(id)
-            .h(px(36.))
+            .h(px(tall))
             .min_w(px(button_w))
             .px_4()
             .when(tight, |d| d.px_2())
@@ -1485,7 +1495,7 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
     let prefix = div().pl_1().pr_1().text_color(p.text_secondary).child(Icon::new(icon).size(px(15.)));
     let name_row = h_flex()
         .w_full()
-        .h(px(36.))
+        .h(px(tall))
         .px_2()
         .items_center()
         .rounded(theme::RADIUS_SM)
@@ -1494,7 +1504,7 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
         .border_color(p.border)
         .child(div().flex_1().min_w_0().child(
             // (right-to-left names: the selection lit where the letters are, as in the other boxes, #2015)
-            crate::text_menu::input(&s.name).appearance(false).prefix(prefix),
+            crate::text_menu::input(&s.name).appearance(false).when(!worded, |d| d.prefix(prefix)),
         ))
         .relative()
         .key_context(crate::actions::PICK_NAME_CTX)
@@ -1512,20 +1522,13 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
         .border_1()
         .border_color(p.border)
         .bg(p.card_bg)
+        .when(fork_picker::windows_dialog(), |d| d.size(px(32.)).border_0().bg(gpui::transparent_black()))
         .hover(|d| d.bg(p.hover))
         .child(Icon::new(L::FolderOpen).size(icon::MD).text_color(p.text_secondary))
         .tooltip(|_, cx| rf_ui::tooltip::label(t!("Quick jump (Ctrl+G)"), cx))
         .on_click(cx.listener(|ws, _, window, cx| ws.toggle_quick_jump(window, cx)));
-    let action_row = h_flex()
-        .w_full()
-        .gap(px(gap))
-        .items_center()
-        .children(start_pin(ws, s, p, cx))
-        .children(windows_dialog_button(s, p, cx))
-        .child(quick_jump_btn)
-        .children(filter)
-        .child(div().flex_1())
-        .child({
+    let tools: Vec<AnyElement> = [start_pin(ws, s, p, cx), windows_dialog_button(s, p, cx), Some(quick_jump_btn.into_any_element())].into_iter().flatten().collect();
+    let accept_btn = {
             // (where it is drawn, for "Snap To")
             let at = s.ok_at.clone();
             button("pick-ok", ok, true)
@@ -1533,13 +1536,32 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, strip
                 .child(canvas(move |b, _, _| at.set(Some(b)), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
                 .child(uia_place(s, rf_win::picker_uia::PickerPart::Accept))
                 .on_click(cx.listener(|ws, _, window, cx| accept(ws, window, cx)))
-        })
-        .child(
-            button("pick-cancel", t!("İptal").into(), false)
+        };
+    let cancel_btn = button("pick-cancel", t!("İptal").into(), false)
                 .relative()
                 .child(uia_place(s, rf_win::picker_uia::PickerPart::Cancel))
-                .on_click(cx.listener(|ws, _, window, _| cancel(ws, window))),
-        );
+                .on_click(cx.listener(|ws, _, window, _| cancel(ws, window)));
+    // (this fork's styles: each box with its word before it; `fork_picker`)
+    if worded {
+        let parts = fork_picker::Foot {
+            name_word: if s.req.mode == Mode::Folder { t!("Klasör:") } else { t!("Dosya adı:") }.into(),
+            name: name_row.into_any_element(),
+            kind: filter.map(IntoElement::into_any_element),
+            saving: s.req.mode == Mode::Save,
+            tools,
+            buttons: [accept_btn.into_any_element(), cancel_btn.into_any_element()],
+        };
+        return fork_picker::foot(parts, p, strip_w);
+    }
+    let action_row = h_flex()
+        .w_full()
+        .gap(px(gap))
+        .items_center()
+        .children(tools)
+        .children(filter)
+        .child(div().flex_1())
+        .child(accept_btn)
+        .child(cancel_btn);
     v_flex()
         .w_full()
         .flex_shrink_0()

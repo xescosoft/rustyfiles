@@ -859,6 +859,7 @@ pub(crate) fn activate_main_services(cx: &mut App) {
         return;
     }
     fork_run::drop_old_start_logo(cx);
+    fork_run::renew_look(cx);
     let s = cx.global::<settings::Settings>().clone();
     log::info!("main services activated (catch_explorer_windows={})", s.catch_explorer_windows);
     background::sync_explorer_catch(s.catch_explorer_windows);
