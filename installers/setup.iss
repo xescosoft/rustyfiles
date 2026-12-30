@@ -67,6 +67,15 @@ en.WizardInfoBefore=Credits
 ca.OtherMode=%1 ja està instal·lat d'una altra manera en aquest ordinador (%2).%n%nPer no tenir-lo dues vegades, desinstal·la'l primer des de la Configuració de Windows i torna a executar aquest instal·lador.
 es.OtherMode=%1 ya está instalado de otra forma en este equipo (%2).%n%nPara no tenerlo dos veces, desinstálalo primero desde la Configuración de Windows y vuelve a ejecutar este instalador.
 en.OtherMode=%1 is already installed another way on this computer (%2).%n%nSo as not to have it twice, uninstall it first in Windows Settings and run this installer again.
+ca.AskUpdate=%1 %2 ja està instal·lat en aquest ordinador.%n%nEl vols actualitzar a la versió %3? Els teus ajustos es conserven.
+es.AskUpdate=%1 %2 ya está instalado en este equipo.%n%n¿Quieres actualizarlo a la versión %3? Tus ajustes se conservan.
+en.AskUpdate=%1 %2 is already installed on this computer.%n%nUpdate it to version %3? Your settings are kept.
+ca.AskAgain=%1 %2 ja està instal·lat en aquest ordinador.%n%nVols tornar a instal·lar la mateixa versió? Els teus ajustos es conserven.
+es.AskAgain=%1 %2 ya está instalado en este equipo.%n%n¿Quieres volver a instalar la misma versión? Tus ajustes se conservan.
+en.AskAgain=%1 %2 is already installed on this computer.%n%nInstall the same version again? Your settings are kept.
+ca.AskOlder=En aquest ordinador hi ha %1 %2, més nou que aquest instal·lador (%3).%n%nVols posar-hi igualment la versió antiga?
+es.AskOlder=En este equipo está %1 %2, más nuevo que este instalador (%3).%n%n¿Quieres poner igualmente la versión antigua?
+en.AskOlder=This computer has %1 %2, newer than this installer (%3).%n%nInstall the older version anyway?
 ca.ForMe=només per a tu
 es.ForMe=solo para ti
 en.ForMe=only for you
@@ -102,6 +111,7 @@ const
 
 var
   Updating: Boolean;
+  Installed: String;
 
 function IsUpdate: Boolean;
 begin
@@ -119,6 +129,37 @@ begin
     Result := CustomMessage('SelfUpdating');
 end;
 
+{ Asks before anything else when the program is already here: update it, put the same version again, or go back to an older one. }
+function AskAboutInstalled: Boolean;
+var
+  Old, New: Int64;
+  Question: String;
+  Order, Preset: Integer;
+begin
+  Result := True;
+  if not RegQueryStringValue(HKA, UninstallKey, 'DisplayVersion', Installed) then
+    Exit;
+  Order := -1;
+  if StrToVersion(Installed, Old) and StrToVersion('{#Version}', New) then
+    Order := ComparePackedVersion(Old, New);
+  Preset := MB_DEFBUTTON1;
+  if Order < 0 then
+    Question := 'AskUpdate'
+  else if Order = 0 then
+    Question := 'AskAgain'
+  else begin
+    Question := 'AskOlder';
+    Preset := MB_DEFBUTTON2;
+  end;
+  Result := SuppressibleMsgBox(FmtMessage(CustomMessage(Question), ['{#Name}', Installed, '{#Version}']), mbConfirmation, MB_YESNO or Preset, IDYES) = IDYES;
+end;
+
+{ An update asks nothing twice: the folder, the shortcuts and for whom are those of the installed copy. }
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (Installed <> '') and ((PageID = wpWelcome) or (PageID = wpLicense) or (PageID = wpInfoBefore) or (PageID = wpSelectDir) or (PageID = wpSelectTasks));
+end;
+
 function InitializeSetup: Boolean;
 var
   Other: String;
@@ -126,7 +167,9 @@ begin
   Other := OtherMode;
   Result := Other = '';
   if not Result then
-    SuppressibleMsgBox(FmtMessage(CustomMessage('OtherMode'), ['{#Name}', Other]), mbInformation, MB_OK, IDOK);
+    SuppressibleMsgBox(FmtMessage(CustomMessage('OtherMode'), ['{#Name}', Other]), mbInformation, MB_OK, IDOK)
+  else
+    Result := AskAboutInstalled;
 end;
 
 { The installed copy closes itself: its Dock and its preview are programs of their own that Windows cannot ask to close. }

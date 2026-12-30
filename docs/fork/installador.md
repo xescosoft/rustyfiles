@@ -17,7 +17,9 @@ powershell -ExecutionPolicy Bypass -File installers\build.ps1 xesco-files
 
 - Pregunta per a qui, mostra la llicència MIT i els crèdits, i pregunta carpeta i icona a l'escriptori (sense marcar).
 - No canvia el gestor de fitxers de Windows.
-- Si ja hi és, actualitza a la mateixa carpeta i amb la mateixa modalitat. Tanca el programa si està obert.
+- Si ja hi és, pregunta si es vol actualitzar i diu les dues versions. Avisa si l'instal·lada és la mateixa o més nova. Amb el sí, va directe
+  a la mateixa carpeta i modalitat, i tanca el programa si està obert.
+- Actualitzar no canvia mai l'aspecte ni els ajustos. En una instal·lació nova es veu l'aspecte del programa original.
 - No deixa tenir-lo dues vegades: avisa si ja hi és per a tots, només per a l'usuari o amb Velopack.
 - Vol Windows 10 1809 o posterior.
 
