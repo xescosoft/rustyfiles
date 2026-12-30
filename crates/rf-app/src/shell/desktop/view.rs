@@ -120,6 +120,10 @@ pub(super) struct Landing {
     started: Instant,
 }
 
+/// Whether the place a dragged icon would land in is filled while it is dragged. Not in this fork: as on Windows' own desktop, the icon
+/// is let go and takes the nearest place.
+const LANDING_SHOWN: bool = false;
+
 /// How long the landing box takes from one cell to the next.
 const LANDING_MS: f32 = 110.0;
 
@@ -1552,7 +1556,8 @@ impl Render for DesktopView {
             crate::shell::timing::frame_done(order.len());
             self.update_label_shadows(cx);
             // where the grabbed icon would land, outlined, unless the pointer is over something that takes the files
-            if let (Some(d), Some(g)) = (self.drag.as_ref(), self.grid.as_ref())
+            if LANDING_SHOWN
+                && let (Some(d), Some(g)) = (self.drag.as_ref(), self.grid.as_ref())
                 && let Some(cell) = self.cell_rect_of(&d.grabbed)
                 && matches!(drop::decide_icons(&d.ids, &Where { over: d.over.as_ref(), cell: Some(Cell::new(0, 0)) }, d.files, ro), DropAction::MoveIcons { .. })
                 && self.map.contains(d.cur)
