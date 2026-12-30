@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Four blue squares for the Dock's Start button. Drawn for this program: not a file of Microsoft's. -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="9" y1="9" x2="55" y2="55">
+      <stop offset="0" stop-color="#7AD4FF"/>
+      <stop offset="1" stop-color="#1580E8"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#g)">
+    <rect x="9" y="9" width="22" height="22" rx="2.5"/>
+    <rect x="33" y="9" width="22" height="22" rx="2.5"/>
+    <rect x="9" y="33" width="22" height="22" rx="2.5"/>
+    <rect x="33" y="33" width="22" height="22" rx="2.5"/>
+  </g>
+</svg>

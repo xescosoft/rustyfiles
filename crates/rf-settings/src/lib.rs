@@ -2508,6 +2508,10 @@ pub struct Settings {
     pub dock_battery_block: bool,
     /// This fork: the battery button is a lying battery filled as far as its level, coloured by its state, as Windows 11's (off).
     pub dock_battery_w11: bool,
+    /// This fork: the Dock's bar and right side look like Windows 11's (off): set with the other values of our "Dock like Windows 11's".
+    pub dock_w11: bool,
+    /// This fork: the bar's colour while it follows the program's theme (`dock_bar_app_theme`), "#RRGGBB"; empty: the theme's.
+    pub dock_bar_color: String,
     /// The download and upload speed beside the Dock's network symbol, read once a second while the Dock is on screen (off). Asked for
     /// in issue 3720.
     pub dock_network_speed: bool,
@@ -3451,6 +3455,8 @@ impl Default for Settings {
             dock_battery_level: false,
             dock_battery_block: false,
             dock_battery_w11: false,
+            dock_w11: false,
+            dock_bar_color: String::new(),
             dock_network_speed: false,
             dock_labels: false,
             dock_text_color: String::new(),

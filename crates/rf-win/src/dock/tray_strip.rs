@@ -160,6 +160,22 @@ pub const MAX_STRIP_W: f32 = 240.0;
 pub const SIDE_PAD: f32 = 8.0;
 /// Space on each side of the thin separator after the strip.
 pub const SEP_GAP: f32 = 8.0;
+/// This fork: the right side as Windows 11's (`dock_w11`): narrower buttons, and no line between its groups.
+static WINDOWS_SIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// True when that changed something.
+pub fn set_windows_side(on: bool) -> bool {
+    WINDOWS_SIDE.swap(on, std::sync::atomic::Ordering::Relaxed) != on
+}
+
+pub fn windows_side() -> bool {
+    WINDOWS_SIDE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The gap at each side of a separator now.
+pub fn sep_gap() -> f32 {
+    if windows_side() { 2.0 } else { SEP_GAP }
+}
 pub const SEP_W: f32 = 1.0;
 
 /// How wide the strip block may be on a screen `work_width` logical px wide: a quarter of the screen, at most [`MAX_STRIP_W`], at
@@ -204,7 +220,7 @@ impl Layout {
     /// What the strip adds to the right island's width: the block and the separator after it. Nothing without a strip (no icons and no
     /// chevron).
     pub fn extra_width(&self) -> f32 {
-        if self.chevron || !self.visible.is_empty() { self.block_width() + 2.0 * SEP_GAP + SEP_W } else { 0.0 }
+        if self.chevron || !self.visible.is_empty() { self.block_width() + 2.0 * sep_gap() + SEP_W } else { 0.0 }
     }
 }
 

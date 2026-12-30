@@ -282,6 +282,9 @@ pub struct Keys {
     pub window_title_size: u8,
     /// The Dock's text colour: the islands are drawn again with it.
     pub text_color: String,
+    /// This fork: the bar's colour and Windows 11's bar and right side.
+    pub bar_color: String,
+    pub w11: bool,
     /// The mark of the app in front is drawn in Windows' accent colour (`dock_active_accent`).
     pub active_accent: bool,
     /// The font the Dock is written in: the file manager's, or Windows' own (`dock_windows_font`).
@@ -333,6 +336,8 @@ impl Keys {
             network_speed: s.dock_network_speed,
             labels: s.dock_labels,
             text_color: s.dock_text_color.clone(),
+            bar_color: s.dock_bar_color.clone(),
+            w11: s.dock_w11,
             active_accent: s.dock_active_accent,
             font: crate::settings::effective_dock_font(s),
             pins_left: s.dock_pins_left,
@@ -759,7 +764,7 @@ mod tests {
     }
 
     fn keys(reserve: bool, city: &str) -> Keys {
-        Keys { reserve, position: crate::settings::DockPosition::Bottom, city: city.into(), weather_location: false, weather_fahrenheit: false, look: [52, 50, 67, 62], magnify: crate::settings::DockMagnify::Full, animations: crate::settings::AnimPref::System, own_start: true, emoji_panel: false, emoji_panel_stay_open: false, emoji_look: None, shell_clip_panel: false, clip_keep_pins: false, own_control_centre: true, volume_mixer: false, own_calendar: true, calendar_weeks: false, own_notifications: true, status: Default::default(), side_tall: false, side_same: true, side_size: 100, other_same: true, other_size: 100, tray_compact: false, tray_two_rows: false, tray_chevron_left: false, tray_all_icons: false, show_desktop: false, clock_seconds: false, start_logo_round: false, battery_level: false, battery_block: false, battery_w11: false, network_speed: false, labels: false, pins_left: false, apps_left: false, left_centre: None, merge_left: false, seasonal: false, hover_previews: true, hyperisland: false, app_menu: true, app_menu_hidden: Vec::new(), middle_click_close: false, gap_menu: false, gap_click_at_once: false, thin_when_maximized: true, compact_when_thin: false, window_titles: false, maximized_backdrop: crate::settings::DockMaximizedBackdrop::Off, backdrop_always: false, unified: false, app_theme: None, start_recommended: true, power_skip_confirmation: false, start_app_overview: false, start_grow: true, start_size: 100, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, middle_shape: (false, false, false, String::new(), false, false, false), task_manager: (false, String::new()), shell: [false; 6], desktop_only: false, corner_radius: 24, edge_gap: 4, icon_gap: 10, preview_size: 100, preview_close_ms: 300, desktop_live_wallpaper: false, cursor_blur: (false, rf_win::cursor_blur::Params::default().opacity, rf_win::cursor_blur::Params::default().length, rf_win::cursor_blur::Params::default().min_speed, rf_win::cursor_blur::Params::default().hide, false), icon_shadow: false, keep_thin_on_hover: false, thin_when_idle: false, middle_low: false, window_title_size: crate::settings::DOCK_WINDOW_TITLE_SIZE, clock_hide_date: false, text_color: String::new(), active_accent: false, hide_volume_popup: false, font: None, pins_main_only: false, app_icon: None, all_desktops: false, preview_controls: false }
+        Keys { bar_color: String::new(), w11: false, reserve, position: crate::settings::DockPosition::Bottom, city: city.into(), weather_location: false, weather_fahrenheit: false, look: [52, 50, 67, 62], magnify: crate::settings::DockMagnify::Full, animations: crate::settings::AnimPref::System, own_start: true, emoji_panel: false, emoji_panel_stay_open: false, emoji_look: None, shell_clip_panel: false, clip_keep_pins: false, own_control_centre: true, volume_mixer: false, own_calendar: true, calendar_weeks: false, own_notifications: true, status: Default::default(), side_tall: false, side_same: true, side_size: 100, other_same: true, other_size: 100, tray_compact: false, tray_two_rows: false, tray_chevron_left: false, tray_all_icons: false, show_desktop: false, clock_seconds: false, start_logo_round: false, battery_level: false, battery_block: false, battery_w11: false, network_speed: false, labels: false, pins_left: false, apps_left: false, left_centre: None, merge_left: false, seasonal: false, hover_previews: true, hyperisland: false, app_menu: true, app_menu_hidden: Vec::new(), middle_click_close: false, gap_menu: false, gap_click_at_once: false, thin_when_maximized: true, compact_when_thin: false, window_titles: false, maximized_backdrop: crate::settings::DockMaximizedBackdrop::Off, backdrop_always: false, unified: false, app_theme: None, start_recommended: true, power_skip_confirmation: false, start_app_overview: false, start_grow: true, start_size: 100, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, middle_shape: (false, false, false, String::new(), false, false, false), task_manager: (false, String::new()), shell: [false; 6], desktop_only: false, corner_radius: 24, edge_gap: 4, icon_gap: 10, preview_size: 100, preview_close_ms: 300, desktop_live_wallpaper: false, cursor_blur: (false, rf_win::cursor_blur::Params::default().opacity, rf_win::cursor_blur::Params::default().length, rf_win::cursor_blur::Params::default().min_speed, rf_win::cursor_blur::Params::default().hide, false), icon_shadow: false, keep_thin_on_hover: false, thin_when_idle: false, middle_low: false, window_title_size: crate::settings::DOCK_WINDOW_TITLE_SIZE, clock_hide_date: false, text_color: String::new(), active_accent: false, hide_volume_popup: false, font: None, pins_main_only: false, app_icon: None, all_desktops: false, preview_controls: false }
     }
 
     #[test]
@@ -815,6 +820,8 @@ mod tests {
             |s| s.dock_window_title_size = 14,
             |s| s.dock_clock_hide_date = true,
             |s| s.dock_text_color = "#FFFFFF".into(),
+            |s| s.dock_bar_color = "#102030".into(),
+            |s| s.dock_w11 = true,
             |s| s.dock_active_accent = true,
             |s| s.font = Some("Inter".into()),
             |s| s.dock_maximized_backdrop = crate::settings::DockMaximizedBackdrop::Blur,

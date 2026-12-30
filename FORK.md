@@ -102,12 +102,14 @@ Primer es fa la normal. La de Velopack necessita Releases pròpies per actualitz
 
 L'instal·lador normal:
 
-- Pregunta per a qui s'instal·la, carpeta i icona a l'escriptori. Si ja hi és, actualitza a la mateixa carpeta.
+- Pregunta per a qui s'instal·la, carpeta i icona a l'escriptori. Si ja hi és, pregunta si es vol actualitzar, i ho fa a
+  la mateixa carpeta.
 - Mostra la llicència MIT i els crèdits de l'autor original.
 - Editor: Xescosoft, perquè la versió modificada la fem nosaltres. L'assistent no porta el logo de Xescosoft; la icona
   de Xesco Files sí que en porta el símbol.
 - No toca el gestor de fitxers per defecte: és un ajust de cada usuari i es tria dins del programa («Activa permanentment», també
   com a casella sense marcar el primer cop).
+- No canvia mai l'aspecte: en una instal·lació nova es veu el del programa original i una actualització deixa el que hi havia.
 - Les dues modalitats s'han de detectar entre elles, per no quedar instal·lades alhora sense voler.
 
 Arxius de programa no fa anar el programa més lent. Configuració, índex i complements van a les carpetes de cada usuari.

@@ -37,7 +37,7 @@ pub fn right_controls_secondary(clock_width: f32, bell: bool) -> Vec<Box4> {
     let y = |h: f32| (SIDE_HEIGHT - h) / 2.0;
     let mut out = vec![[plan::SIDE_PAD, y(plan::CLOCK_H), clock_width, plan::CLOCK_H]];
     if bell {
-        out.push([plan::SIDE_PAD + clock_width + plan::RIGHT_GAP, y(plan::BUTTON), plan::BUTTON, plan::BUTTON]);
+        out.push([plan::SIDE_PAD + clock_width + plan::right_gap(), y(plan::BUTTON), plan::button_w(), plan::BUTTON]);
     }
     out
 }
@@ -53,7 +53,7 @@ pub struct TrayShape {
 /// wider), the island's own `buttons` (network, volume, Windows Security, safe removal: as many as it shows now, whichever they are),
 /// the clock and the bell, in the order and at the distances `right.rs` builds them.
 pub fn right_controls(clock_width: f32, tray: Option<TrayShape>, tray_extra: f32, buttons: usize) -> Vec<Box4> {
-    right_controls_with(clock_width, tray, tray_extra, &vec![plan::BUTTON; buttons])
+    right_controls_with(clock_width, tray, tray_extra, &vec![plan::button_w(); buttons])
 }
 
 /// As [`right_controls`], with each of the island's own buttons as wide as `widths` says (the battery block's is wider).
@@ -76,12 +76,12 @@ pub fn right_controls_with(clock_width: f32, tray: Option<TrayShape>, tray_extra
     let mut at = x;
     for w in widths {
         out.push([at, y(plan::BUTTON), *w, plan::BUTTON]);
-        at += w + plan::RIGHT_GAP;
+        at += w + plan::right_gap();
     }
     let clock = x + plan::status_block_of(widths);
-    let bell = clock + clock_width + plan::RIGHT_GAP;
+    let bell = clock + clock_width + plan::right_gap();
     out.push([clock, y(plan::CLOCK_H), clock_width, plan::CLOCK_H]);
-    out.push([bell, y(plan::BUTTON), plan::BUTTON, plan::BUTTON]);
+    out.push([bell, y(plan::BUTTON), plan::button_w(), plan::BUTTON]);
     out
 }
 

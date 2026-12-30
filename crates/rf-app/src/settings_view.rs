@@ -4918,7 +4918,7 @@ fn selection_fade_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
 fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let mut v: Vec<(AppearanceGroup, AnyElement)> = Vec::new();
     if rf_brand::BRANDED {
-        v.push((ag(AppearanceGroup::Theme), crate::fork_run::look_card(p, s)));
+        v.extend(crate::fork_run::look_cards(p, s).map(|card| (ag(AppearanceGroup::Theme), card)));
     }
     v.extend([
         // (four cards with a window in each look, design 4.7, M27: the list said the names only; Black is a released choice, F2)

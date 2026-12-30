@@ -350,9 +350,9 @@ pub fn shutdown(cx: &mut App) {
 
 /// The "compact tray" switch as the settings have it now (they were read again). When it changed, the strip is laid out again: its
 /// cells are narrower or wider, more or fewer icons fit, and the island gets its new width.
-pub fn apply_compact(on: bool, two_rows: bool, chevron_left: bool, cx: &mut App) {
+pub fn apply_compact(on: bool, two_rows: bool, chevron_left: bool, windows_side: bool, cx: &mut App) {
     // (all are set: `|` and not `||`)
-    let changed = ts::set_compact(on) | ts::set_two_rows(two_rows) | ts::set_chevron_left(chevron_left);
+    let changed = ts::set_compact(on) | ts::set_two_rows(two_rows) | ts::set_chevron_left(chevron_left) | ts::set_windows_side(windows_side);
     if !changed || !cx.has_global::<TrayState>() {
         return;
     }
@@ -770,7 +770,7 @@ pub fn strip_element(pal: Palette, cx: &App) -> Option<AnyElement> {
             .items_center()
             .flex_shrink_0()
             .child(row)
-            .child(div().when(!vertical, |d| d.mx(px(ts::SEP_GAP * k)).w(px(ts::SEP_W * k)).h(px(super::plan::RIGHT_SEP_HEIGHT * k))).when(vertical, |d| d.my(px(ts::SEP_GAP * k)).h(px(ts::SEP_W * k)).w(px(super::plan::RIGHT_SEP_HEIGHT * k))).bg(pal.separator().hsla()))
+            .child(div().when(!vertical, |d| d.mx(px(ts::sep_gap() * k)).w(px(ts::SEP_W * k)).h(px(super::plan::RIGHT_SEP_HEIGHT * k))).when(vertical, |d| d.my(px(ts::sep_gap() * k)).h(px(ts::SEP_W * k)).w(px(super::plan::RIGHT_SEP_HEIGHT * k))).when(!ts::windows_side(), |d| d.bg(pal.separator().hsla())))
             .into_any_element(),
     )
 }

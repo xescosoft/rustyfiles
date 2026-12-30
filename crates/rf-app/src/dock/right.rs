@@ -438,7 +438,7 @@ impl RightIsland {
         let glass = rf_win::dock::layout::edge_axes(super::host::current_glass_rect_on(self.mon, Kind::Right, cx)?, super::host::dock_edge(cx).upright());
         let unit = super::host::side_unit_on(self.mon, cx)?;
         let u = |v: f32| rf_win::dock::layout::px(v, unit);
-        Some((glass.left + u(plan::SIDE_PAD + self.tray_extra), u(plan::BUTTON + plan::RIGHT_GAP), u(plan::BUTTON), glass))
+        Some((glass.left + u(plan::SIDE_PAD + self.tray_extra), u(plan::button_w() + plan::right_gap()), u(plan::button_w()), glass))
     }
 
     /// Where the pointer at `cursor` would put a dragged button: `None` when it is away from the island (more than the island's
@@ -460,9 +460,10 @@ impl RightIsland {
         // (a wider button moves the buttons after it and is wider itself: `status_widths`)
         let Some(unit) = super::host::side_unit_on(self.mon, cx) else { return false };
         let widths = self.status_widths(cx);
-        let extra = |w: f32| rf_win::dock::layout::px(w - plan::BUTTON, unit);
+        let extra = |w: f32| rf_win::dock::layout::px(w - plan::button_w(), unit);
+        let high = rf_win::dock::layout::px(plan::BUTTON, unit);
         let left = first + i as i32 * step + widths[..i].iter().map(|w| extra(*w)).sum::<i32>();
-        rf_win::dock::layout::Rect::from_xywh(left, glass.top + (glass.height() - button) / 2, button + extra(widths[i]), button).contains(cursor.0, cursor.1)
+        rf_win::dock::layout::Rect::from_xywh(left, glass.top + (glass.height() - high) / 2, button + extra(widths[i]), high).contains(cursor.0, cursor.1)
     }
 
     /// The widths of the island's own buttons, in their order (dock units): `plan::BUTTON`, and on a horizontal dock the wider ones
@@ -476,7 +477,7 @@ impl RightIsland {
             .map(|s| match s {
                 Status::Battery if block => plan::BATTERY_BLOCK_BUTTON,
                 Status::Network if speed => net_speed::button_width(),
-                _ => plan::BUTTON,
+                _ => plan::button_w(),
             })
             .collect()
     }
@@ -596,11 +597,11 @@ impl RightIsland {
             let status = plan::status_block(buttons);
             // (the clock's length along the edge is its packed lines' height, never less than the horizontal block's, issue 1932)
             let clock = plan::vertical_height(&self.lines, self.clock_room(cx)).max(plan::CLOCK_H);
-            return 2.0 * plan::SIDE_PAD + status + clock + self.tray_extra + if self.content.bell { plan::RIGHT_GAP + plan::BUTTON } else { 0.0 } + if self.mon.is_home() && show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 };
+            return 2.0 * plan::SIDE_PAD + status + clock + self.tray_extra + if self.content.bell { plan::right_gap() + plan::button_w() } else { 0.0 } + if self.mon.is_home() && show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 };
         }
         let clock_w = self.clock_width();
         if self.mon.is_home() {
-            plan::SIDE_PAD + plan::status_block_of(&self.status_widths(cx)) + clock_w + plan::RIGHT_GAP + plan::BUTTON + plan::SIDE_PAD + self.tray_extra + if show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 }
+            plan::SIDE_PAD + plan::status_block_of(&self.status_widths(cx)) + clock_w + plan::right_gap() + plan::button_w() + plan::SIDE_PAD + self.tray_extra + if show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 }
         } else {
             plan::right_width_secondary(clock_w, self.content.bell)
         }
@@ -919,7 +920,8 @@ fn icon_button(id: &'static str, icon: L, pal: Palette, k: f32) -> impl IntoElem
     let (hover, pressed) = (pal.hover_fill().hsla(), pal.press_plate().hsla());
     div()
         .id(id)
-        .size(px(plan::BUTTON * k))
+        .w(px(plan::button_w() * k))
+        .h(px(plan::BUTTON * k))
         .flex()
         .items_center()
         .justify_center()
@@ -928,7 +930,7 @@ fn icon_button(id: &'static str, icon: L, pal: Palette, k: f32) -> impl IntoElem
         .hover(move |s| s.bg(hover))
         .active(move |s| s.bg(pressed))
         // (18, not 16: the island's symbols looked small for its height, issue 455)
-        .child(Icon::new(icon).size(px(STATUS_GLYPH * k)).text_color(pal.text().hsla()))
+        .child(super::w11_side::symbol(icon, STATUS_GLYPH, pal, k))
 }
 
 /// The network button, with the speed beside its symbol when there is one to show (`dock_network_speed`). A Wi-Fi signal of fewer than
@@ -940,9 +942,9 @@ fn network_button(icon: L, speed: Option<&net_speed::Texts>, pal: Palette, k: f3
     let weak = matches!(icon, L::WifiZero | L::WifiLow | L::WifiHigh);
     div()
         .id("dock-network")
-        .w(px(speed.map_or(plan::BUTTON, |_| net_speed::button_width()) * k))
+        .w(px(speed.map_or(plan::button_w(), |_| net_speed::button_width()) * k))
         .h(px(plan::BUTTON * k))
-        .px(px((plan::BUTTON - STATUS_GLYPH) / 2.0 * k))
+        .px(px((plan::button_w() - STATUS_GLYPH) / 2.0 * k))
         .gap(px(plan::SPEED_GAP * k))
         .flex()
         .items_center()
@@ -956,8 +958,8 @@ fn network_button(icon: L, speed: Option<&net_speed::Texts>, pal: Palette, k: f3
                 .relative()
                 .flex_shrink_0()
                 .size(glyph)
-                .when(weak, |d| d.child(Icon::new(L::Wifi).size(glyph).text_color(pal.text().hsla().opacity(0.3))))
-                .child(div().absolute().top_0().left_0().child(Icon::new(icon).size(glyph).text_color(pal.text().hsla()))),
+                .when(weak, |d| d.child(div().opacity(0.3).child(super::w11_side::symbol(L::Wifi, STATUS_GLYPH, pal, k))))
+                .child(div().absolute().top_0().left_0().child(super::w11_side::symbol(icon, STATUS_GLYPH, pal, k))),
         )
         .children(speed.map(|s| net_speed::lines(s, pal, k)))
         .into_any_element()
@@ -973,7 +975,7 @@ fn battery_button(cx: &App, pal: Palette, k: f32) -> gpui::AnyElement {
     let block = cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_battery_block);
     if let Some(snap) = snap.filter(|_| block) {
         let (hover, pressed) = (pal.hover_fill().hsla(), pal.press_plate().hsla());
-        let width = if battery_block_wide(cx) { plan::BATTERY_BLOCK_BUTTON } else { plan::BUTTON };
+        let width = if battery_block_wide(cx) { plan::BATTERY_BLOCK_BUTTON } else { plan::button_w() };
         return div()
             .id("dock-battery")
             .w(px(width * k))
@@ -1000,7 +1002,8 @@ fn battery_button(cx: &App, pal: Palette, k: f32) -> gpui::AnyElement {
     let (hover, pressed) = (pal.hover_fill().hsla(), pal.press_plate().hsla());
     let mut b = div()
         .id("dock-battery")
-        .size(px(plan::BUTTON * k))
+        .w(px(plan::button_w() * k))
+        .h(px(plan::BUTTON * k))
         .flex()
         .flex_col()
         .items_center()
@@ -1170,10 +1173,11 @@ fn lang_button(id: &'static str, code: &str, pal: Palette, k: f32) -> gpui::AnyE
         return icon_button(id, L::Languages, pal, k).into_any_element();
     }
     let (hover, pressed) = (pal.hover_fill().hsla(), pal.press_plate().hsla());
-    let (size, line) = if code.chars().count() == 1 { (14., 18.) } else { (11., 14.) };
+    let (size, line) = if code.chars().count() == 1 { (14., 18.) } else if ts::windows_side() { (12., 16.) } else { (11., 14.) };
     div()
         .id(id)
-        .size(px(plan::BUTTON * k))
+        .w(px(plan::button_w() * k))
+        .h(px(plan::BUTTON * k))
         .flex()
         .items_center()
         .justify_center()
@@ -1181,7 +1185,7 @@ fn lang_button(id: &'static str, code: &str, pal: Palette, k: f32) -> gpui::AnyE
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .active(move |s| s.bg(pressed))
-        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .font_weight(if ts::windows_side() { gpui::FontWeight::NORMAL } else { gpui::FontWeight::SEMIBOLD })
         .text_color(pal.text().hsla())
         .child(div().text_size(px(size * k)).line_height(px(line * k)).child(SharedString::from(code.to_string())))
         .into_any_element()
@@ -1195,7 +1199,8 @@ fn ime_button(icon: Option<std::sync::Arc<RenderImage>>, pal: Palette, k: f32) -
     let (hover, pressed) = (pal.hover_fill().hsla(), pal.press_plate().hsla());
     div()
         .id("dock-ime")
-        .size(px(plan::BUTTON * k))
+        .w(px(plan::button_w() * k))
+        .h(px(plan::BUTTON * k))
         .flex()
         .items_center()
         .justify_center()
@@ -1319,7 +1324,8 @@ fn bell_button(pal: Palette, badge: Option<usize>, k: f32, on_click: impl Fn(&mu
     div()
         .id("dock-bell")
         .relative()
-        .size(px(plan::BUTTON * k))
+        .w(px(plan::button_w() * k))
+        .h(px(plan::BUTTON * k))
         .flex()
         .items_center()
         .justify_center()
@@ -1327,8 +1333,10 @@ fn bell_button(pal: Palette, badge: Option<usize>, k: f32, on_click: impl Fn(&mu
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
         .active(move |s| s.bg(pressed))
-        .child(Icon::new(L::Bell).size(px(STATUS_GLYPH * k)).text_color(pal.text().hsla()))
-        .when_some(badge, |d, count| {
+        .child(super::w11_side::symbol(L::Bell, STATUS_GLYPH, pal, k))
+        // (this fork: a dot, as Windows' own; the number is in the panel)
+        .when(badge.is_some() && ts::windows_side(), |d| d.child(super::w11_side::dot(look.accent, k)))
+        .when_some(badge.filter(|_| !ts::windows_side()), |d, count| {
             d.child(
                 div()
                     .absolute()
@@ -1569,8 +1577,8 @@ impl Render for RightIsland {
         let clock = v_flex()
             .id("dock-clock")
             // (the gap after the separator that follows the buttons; without buttons there is no separator)
-            .when(!vertical, |d| d.ml(px(if buttons.is_empty() { 0.0 } else { plan::RIGHT_SEP_GAP } * k)).w(px(clock_w * k)))
-            .when(vertical, |d| d.mt(px(if buttons.is_empty() { 0.0 } else { plan::RIGHT_SEP_GAP } * k)).w_full())
+            .when(!vertical, |d| d.ml(px(if buttons.is_empty() { 0.0 } else { ts::sep_gap() } * k)).w(px(clock_w * k)))
+            .when(vertical, |d| d.mt(px(if buttons.is_empty() { 0.0 } else { ts::sep_gap() } * k)).w_full())
             .h(px(clock_h * k))
             .px(px(plan::CLOCK_PAD / 2.0 * k))
             .when(!vertical, |d| d.items_end()).when(vertical, |d| d.items_center())
@@ -1582,9 +1590,9 @@ impl Render for RightIsland {
             .font_features(clock_features())
             .children(clock_lines)
             .when(!vertical, |d| {
-                d.child(div().whitespace_nowrap().text_size(px(plan::CLOCK_TIME_SIZE * k)).line_height(px(plan::CLOCK_TIME_LINE * k)).child(self.lines.time.clone()))
+                d.child(div().whitespace_nowrap().text_size(px(if ts::windows_side() { plan::CLOCK_DATE_SIZE } else { plan::CLOCK_TIME_SIZE } * k)).line_height(px(plan::CLOCK_TIME_LINE * k)).child(self.lines.time.clone()))
                     .when(!self.lines.date.is_empty(), |d| {
-                        d.child(div().whitespace_nowrap().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(plan::CLOCK_DATE_LINE * k)).text_color(pal.text_secondary().hsla()).child(self.lines.date.clone()))
+                        d.child(div().whitespace_nowrap().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(plan::CLOCK_DATE_LINE * k)).text_color(if ts::windows_side() { pal.text() } else { pal.text_secondary() }.hsla()).child(self.lines.date.clone()))
                     })
             })
             .on_hover(cx.listener(|me, on: &bool, _, cx| me.own_hover(OwnTip::Clock, *on, cx)))
@@ -1612,7 +1620,7 @@ impl Render for RightIsland {
                 };
                 row = row.child(
                     div()
-                        .when(!vertical, |d| d.ml(px(if i == 0 { 0.0 } else { plan::RIGHT_GAP } * k))).when(vertical, |d| d.mt(px(if i == 0 { 0.0 } else { plan::RIGHT_GAP } * k)))
+                        .when(!vertical, |d| d.ml(px(if i == 0 { 0.0 } else { plan::right_gap() } * k))).when(vertical, |d| d.mt(px(if i == 0 { 0.0 } else { plan::right_gap() } * k)))
                         .when(dragged.is_some_and(|(w, _)| w == which), |d| d.opacity(0.35))
                         .id(("dock-status", i))
                         .on_hover(cx.listener(move |me, on: &bool, _, cx| me.own_hover(OwnTip::Status(which), *on, cx)))
@@ -1638,7 +1646,7 @@ impl Render for RightIsland {
                 && let Some(at) = buttons.iter().position(|b| *b == which)
                 && status_order::drop_moves(at, insert)
             {
-                let x = self.status_widths(cx).iter().take(insert).map(|w| w + plan::RIGHT_GAP).sum::<f32>() - plan::RIGHT_GAP / 2.0;
+                let x = self.status_widths(cx).iter().take(insert).map(|w| w + plan::right_gap()).sum::<f32>() - plan::right_gap() / 2.0;
                 let accent: Hsla = gpui::rgb(cx.try_global::<super::look::Env>().map_or(0x0078D4, |e| e.accent)).into();
                 row = row.child(div().absolute().when(!vertical, |d| d.left(px(x * k - 1.0)).top(px(4. * k)).w(px(2.)).h(px((plan::BUTTON - 8.) * k))).when(vertical, |d| d.top(px(x * k - 1.0)).left(px(4. * k)).h(px(2.)).w(px((plan::BUTTON - 8.) * k))).rounded_full().bg(accent));
             }
@@ -1693,14 +1701,14 @@ impl Render for RightIsland {
                 // the island's own buttons (`status_row` above), then the separator
                 .children(status_row)
                 .when(!buttons.is_empty(), |d| {
-                    d.child(div().when(!vertical, |d| d.ml(px(plan::RIGHT_SEP_GAP * k)).w(px(rf_win::dock::layout::SEPARATOR_WIDTH * k)).h(px(plan::RIGHT_SEP_HEIGHT * k))).when(vertical, |d| d.mt(px(plan::RIGHT_SEP_GAP * k)).h(px(rf_win::dock::layout::SEPARATOR_WIDTH * k)).w(px(plan::RIGHT_SEP_HEIGHT * k))).bg(pal.separator().hsla()))
+                    d.child(div().when(!vertical, |d| d.ml(px(ts::sep_gap() * k)).w(px(rf_win::dock::layout::SEPARATOR_WIDTH * k)).h(px(plan::RIGHT_SEP_HEIGHT * k))).when(vertical, |d| d.mt(px(ts::sep_gap() * k)).h(px(rf_win::dock::layout::SEPARATOR_WIDTH * k)).w(px(plan::RIGHT_SEP_HEIGHT * k))).when(!ts::windows_side(), |d| d.bg(pal.separator().hsla())))
                 })
                 .child(clock)
                 .when(self.content.bell, |d| {
                     d.child(
                         div()
                             .id("dock-bell-tip")
-                            .when(!vertical, |d| d.ml(px(plan::RIGHT_GAP * k))).when(vertical, |d| d.mt(px(plan::RIGHT_GAP * k)))
+                            .when(!vertical, |d| d.ml(px(plan::right_gap() * k))).when(vertical, |d| d.mt(px(plan::right_gap() * k)))
                             .on_hover(cx.listener(|me, on: &bool, _, cx| me.own_hover(OwnTip::Bell, *on, cx)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| super::tray_tip::press(cx))
                             .child(bell_button(pal, badge, k, move |cx| open_notifications(mon, cx))),

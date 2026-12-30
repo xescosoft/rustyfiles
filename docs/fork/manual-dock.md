@@ -235,7 +235,16 @@ Si teniu al davant un programa obert com a administrador, algunes dreceres poden
 
 ## 6. Fer que s'assembli a Windows 11
 
-La manera ràpida: premeu el botó de dalt a l'esquerra de la finestra i trieu **Estil W11**. També és a **Aparença**, i a sota d'**Activa permanentment**. En desactivar-lo tornen els vostres ajustos.
+La manera ràpida: premeu el botó de dalt a l'esquerra de la finestra i trieu el que vulgueu. Cada cosa va per separat i, en desactivar-la, tornen
+els vostres ajustos:
+
+- **Dock com el de Windows 11**: barra plana, icones centrades, costat dret compacte i quatre quadrats blaus a l'Inici. No engega el Dock.
+- **Estil W11**: la finestra, amb les icones de Windows.
+- **Estil Familiar**: els mateixos colors i mides, amb les icones pròpies del programa.
+
+També són a **Aparença** (els estils), a **Aspecte del Dock** (el Dock) i a sota d'**Activa permanentment** (tots).
+
+El **color de la barra** es tria a **Aspecte del Dock**. Perquè s'hi vegi a través, trieu allà mateix **Aspecte de la barra única** › **Difuminat (acrílic)**.
 
 També ho podeu fer a mà. A la configuració, dins de **Dock i escriptori**:
 
@@ -260,6 +269,10 @@ Si us agrada tenir l'Inici a l'esquerra, com a Windows 10, trieu **Tot a l'esque
 **Finestra de progrés.** En copiar o moure, el progrés pot sortir en una finestra a part, amb el gràfic de velocitat a «Més detalls».
 Al cercador de la configuració escriviu *progrés* i, a **On es mostra el progrés**, trieu **Finestra a part, com Windows 11**. És independent
 de l'Estil W11. Tancar-la no atura la còpia: per aturar-la, premeu la X del costat de la pausa.
+
+**Paperera al lateral.** Un clic l'obre; amb el botó dret es restaura l'últim element eliminat o es buida, amb confirmació. També s'hi
+poden arrossegar fitxers. A **Aparença → Seccions de la barra lateral** es mostra o s'amaga, i se'n tria el lloc: al final, a la llista o
+entre les carpetes fixades. L'Estil W11 la posa entre les fixades.
 
 ## 7. Opcions que val la pena conèixer
 

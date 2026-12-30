@@ -237,7 +237,15 @@ pub fn keeps_last_reading(location: bool, outcome: &rf_win::weather::Outcome, si
 
 pub const BUTTON: f32 = 32.0;
 pub const RIGHT_GAP: f32 = 4.0;
+/// A symbol's button is this wide now, and stands this far from the next: this fork has them closer together (`dock_w11`).
+pub fn button_w() -> f32 {
+    if rf_win::dock::tray_strip::windows_side() { 26.0 } else { BUTTON }
+}
+pub fn right_gap() -> f32 {
+    if rf_win::dock::tray_strip::windows_side() { 0.0 } else { RIGHT_GAP }
+}
 /// Space around the thin separator.
+#[cfg(test)]
 pub const RIGHT_SEP_GAP: f32 = 8.0;
 pub const RIGHT_SEP_HEIGHT: f32 = 20.0;
 /// What one character of the clock's lines takes (12 px text).
@@ -406,12 +414,12 @@ pub fn right_width(lines: &ClockLines) -> f32 {
 /// a gap between two of them and the separator between its gaps after them; with none there is no separator either, and the clock
 /// starts at the padding (or right after the tray strip, which ends with a separator of its own).
 pub fn right_width_for(lines: &ClockLines, buttons: usize) -> f32 {
-    right_width_with(lines, &vec![BUTTON; buttons])
+    right_width_with(lines, &vec![button_w(); buttons])
 }
 
 /// As [`right_width_for`], with each of the island's own buttons as wide as `widths` says (the battery block's is wider).
 pub fn right_width_with(lines: &ClockLines, widths: &[f32]) -> f32 {
-    SIDE_PAD + status_block_of(widths) + clock_width(lines) + RIGHT_GAP + BUTTON + SIDE_PAD
+    SIDE_PAD + status_block_of(widths) + clock_width(lines) + right_gap() + button_w() + SIDE_PAD
 }
 
 /// The battery button's width with `dock_battery_block` (a horizontal dock): the block, 32 wide, with the same room at its sides as
@@ -428,7 +436,7 @@ pub const SPEED_GAP: f32 = 6.0;
 /// The network button's width with a speed as wide as `widest` in it (a horizontal dock): the usual button, which has the symbol and
 /// the room at both sides, then the gap, the arrow, 2 units and the text.
 pub fn network_speed_button(widest: &str) -> f32 {
-    BUTTON + SPEED_GAP + SPEED_ARROW + 2.0 + (clock_chars(widest) * CLOCK_CHAR * SPEED_SIZE / CLOCK_DATE_SIZE).ceil()
+    button_w() + SPEED_GAP + SPEED_ARROW + 2.0 + (clock_chars(widest) * CLOCK_CHAR * SPEED_SIZE / CLOCK_DATE_SIZE).ceil()
 }
 
 /// The "Show desktop" strip at the right end of the primary monitor's right island (issue 127): its width, and what it adds to the
@@ -438,18 +446,18 @@ pub const SHOW_DESKTOP_EXTRA: f32 = RIGHT_GAP + SHOW_DESKTOP_W;
 
 /// What `buttons` of the island's own buttons take, with the separator and its gaps after them. Nothing for none.
 pub fn status_block(buttons: usize) -> f32 {
-    status_block_of(&vec![BUTTON; buttons])
+    status_block_of(&vec![button_w(); buttons])
 }
 
 /// As [`status_block`], with each button as wide as `widths` says.
 pub fn status_block_of(widths: &[f32]) -> f32 {
-    if widths.is_empty() { 0.0 } else { widths.iter().sum::<f32>() + (widths.len() - 1) as f32 * RIGHT_GAP + RIGHT_SEP_GAP + SEPARATOR_WIDTH + RIGHT_SEP_GAP }
+    if widths.is_empty() { 0.0 } else { widths.iter().sum::<f32>() + (widths.len() - 1) as f32 * right_gap() + 2.0 * rf_win::dock::tray_strip::sep_gap() + SEPARATOR_WIDTH }
 }
 
 /// A secondary monitor's right island: the clock and, when there is room, the bell. The tray strip, the network and the volume buttons
 /// and the separator after them stay on the primary monitor's. Dock units.
 pub fn right_width_secondary(clock_width: f32, bell: bool) -> f32 {
-    SIDE_PAD + clock_width + if bell { RIGHT_GAP + BUTTON } else { 0.0 } + SIDE_PAD
+    SIDE_PAD + clock_width + if bell { right_gap() + button_w() } else { 0.0 } + SIDE_PAD
 }
 
 /// The lengths along the edge of a secondary monitor's left and right island, with the search as `search` and with the bell or

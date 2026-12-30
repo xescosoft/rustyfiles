@@ -4,16 +4,17 @@ Tema perquè qui ve de Windows 11 s'hi trobi com a casa.
 
 | Fitxer | Què és |
 |---|---|
-| `theme.toml` | Carpeta de tema: colors clar i fosc, tipografia i aparença. S'instal·la com a `themes\W11\`, amb la icona de la marca (`start.svg`) per al botó d'Inici. |
-| `settings.toml` | Ajustos de finestra i Dock. L'aplica l'interruptor «Estil W11» (`crates/rf-app/src/fork_run.rs`), que en apagar-se torna els valors de l'usuari. No engega el Dock. |
+| `theme.toml` | Carpeta de tema: colors clar i fosc, tipografia i aparença. S'instal·la com a `themes\W11\`. |
+| `start.svg` | Quatre quadrats blaus per al botó d'Inici del Dock. Dibuixats per nosaltres. |
+| `settings.toml` | Ajustos de finestra i Dock. Els apliquen dos interruptors separats, «Estil W11» i «Dock com el de Windows 11» (els `dock_`), a `crates/rf-app/src/fork_run.rs`. En apagar-se tornen els valors de l'usuari. No engega el Dock. |
+| `../familiar/settings.toml` | L'«Estil Familiar»: els mateixos colors i mides, amb les icones del programa. |
 | `crates/rf-app/src/fork_search.rs` | Camp de cerca i «Aquest equip». |
 
-S'activa des de tres llocs: el menú de la cantonada de la finestra, **Aparença › Tema** i **Xesco Files i Windows**. En una instal·lació nova
-ve apagat i es veu l'aspecte del programa original.
+S'activen des de tres llocs: el menú de la cantonada de la finestra, **Aparença › Tema** i **Xesco Files i Windows**. En una instal·lació nova
+vénen apagats i es veu l'aspecte del programa original.
 
-Va dins del programa, i per tant de l'instal·lador de cada marca. La primera edició es deia «Familiar»; qui la tenia activada passa a
-aquesta en obrir el programa. **Si es canvia `theme.toml` o `settings.toml`, cal pujar `EDITION` a `fork_run.rs`**: si no, qui ja té
-l'estil activat no rep els canvis.
+Va dins del programa, i per tant de l'instal·lador de cada marca. **Actualitzar no canvia mai l'aspecte.** Si es canvia `theme.toml` o la
+part de finestra de `settings.toml`, cal pujar `EDITION` a `fork_run.rs`: qui ja té l'estil activat veu un avís que hi ha novetats.
 
 ## Origen dels colors
 
@@ -39,11 +40,14 @@ Cada valor porta la marca dins de `theme.toml`. No s'ha copiat cap icona, imatge
 | Part | On (`crates/`) |
 |---|---|
 | Camp «Cerca a…» al costat de l'adreça, sense consola. En una finestra estreta torna a ser un botó. | `rf-app/src/fork_search.rs`, `workspace.rs` |
-| «Aquest equip» damunt de les unitats; sense etiquetes ni paperera al lateral. | `fork_search.rs`, `settings.toml` |
+| «Aquest equip» damunt de les unitats; sense etiquetes al lateral. | `fork_search.rs`, `settings.toml` |
+| Paperera entre les carpetes fixades del lateral. És la del programa original, amb els seus ajustos. | `settings.toml` |
 | Fila triada sense barreta, i lateral gris en clar. | `folder_view.rs`, `recycle_view.rs`, `theme.rs` (`selected_place`) |
 | Mida de les carpetes, buida. | `folder_view.rs` |
 | Bateria del Dock: s'omple segons la càrrega i pren color segons l'estat. Té interruptor propi (Dock i escriptori) i es pot fer servir sense l'estil. | `rf-app/src/dock/w11_battery.rs` |
-| Botó d'Inici amb la icona de la marca, i no els quatre quadrats, massa semblants al logotip de Windows. | `fork_run.rs` (`dock_start_icon`) |
+| Barra gairebé negra o clara, segons el tema; color propi si es vol (`dock_bar_color`). | `rf-app/src/dock/look.rs`, `w11_side.rs` |
+| Costat dret compacte, sense ratlles, amb els símbols de la lletra d'icones del Windows de l'usuari (no la distribuïm). | `rf-app/src/dock/w11_side.rs`, `plan.rs` |
+| Botó d'Inici amb quatre quadrats blaus dibuixats aquí. El logotip de Windows és una marca de Microsoft: no se'n copia el fitxer. | `start.svg` |
 
 ## Escriptori remot
 
@@ -54,7 +58,7 @@ No detecta programes com TeamViewer o AnyDesk, que mostren la sessió normal. Pe
 ## Què continua diferent
 
 - La configuració és a baix del lateral, i hi ha els botons de tauler lateral i de tasques.
-- La barra del Dock agafa `card_bg` (#2C2C2C / #F9F9F9), una mica més clara que la de Windows, i és opaca.
+- La barra del Dock és opaca, sense el Mica de Windows.
 - Inici, safata, calendari i centre de control són els del programa. No hi ha Vista de tasques ni ginys.
 
 ## Contrast (WCAG AA, calculat sobre els colors opacs)

@@ -1,5 +1,6 @@
 # The values that bring the window and the Dock nearest to Windows 11. Our "W11 style" switch puts them into the
-# user's settings and gives the user's own back (crates/rf-app/src/fork_run.rs). Names and values are those of
+# user's settings and gives the user's own back (crates/rf-app/src/fork_run.rs). The dock_ ones have a switch of their own, "Dock like
+# Windows 11's". Names and values are those of
 # crates/rf-settings/src/lib.rs.
 #
 # dock_enabled is NOT here: switching the Dock on is the user's choice. The Dock values below take effect if they do.
@@ -17,7 +18,8 @@ windows_file_explorer_theme = true    # File Explorer's arrangement: navigation,
 explorer_metrics = true               # its measures: 12 px text, 28 px Details rows, 32 px sidebar rows
 toolbar_windows_icons = true          # command bar with Windows' own pictures
 sidebar_windows_icons = true          # sidebar and tabs with Windows' own pictures
-sidebar_hidden = ["tags", "recycle"]  # File Explorer's navigation pane has neither (the bin is on the desktop)
+sidebar_hidden = ["tags"]             # File Explorer's navigation pane has none
+sidebar_recycle_place = "pinned"      # the bin among the pinned folders; Appearance > Sidebar sections shows or hides it
 sidebar_eject_button = false          # nor an eject button: it is in the drive's menu
 this_pc_opens_home = false            # "This PC" opens the drives
 sidebar_drive_bars = false            # no capacity bars under the drives, as in File Explorer's navigation pane
@@ -61,4 +63,6 @@ dock_battery_w11 = true               # the battery filled as far as its level, 
 dock_battery_block = false            # and not the block with the number, which would hide it
 dock_hover_previews = true            # window previews over an icon
 dock_start_grow = false               # Start opens as a panel of its own above the bar
+dock_w11 = true                       # near-black or light bar, right side compact and without lines, Windows' own symbols
+dock_bar_color = ""                   # no colour of its own over it
 dock_autohide = false                 # always visible

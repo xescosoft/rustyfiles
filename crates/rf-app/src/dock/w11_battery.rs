@@ -38,8 +38,8 @@ fn colours(s: &BatterySnapshot) -> Option<(u32, u32)> {
 /// `mix`: from the dark dock (0) to the light one (1), as the palette's.
 pub(super) fn symbol(s: &BatterySnapshot, text: Hsla, mix: f32, k: f32, bolt: impl FnOnce(Hsla, f32) -> AnyElement) -> AnyElement {
     let fill = colours(s).map_or(text, |(dark, light)| Tint::mix(Tint::new(dark, 1.), Tint::new(light, 1.), mix).hsla());
-    // (over a fill in the text's own colour the plug takes the dock's)
-    let ink = Tint::mix(Tint::new(0x101010, 1.), Tint::new(0xffffff, 1.), mix).hsla();
+    // (over a fill in the text's own colour the plug takes the opposite one: `mix` can say dark over a bar of a light colour)
+    let ink = Tint::new(if text.l > 0.5 { 0x101010 } else { 0xffffff }, 1.).hsla();
     let mark = if s.charging {
         Some(bolt(text, 10. * k))
     } else if s.on_ac {

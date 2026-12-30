@@ -162,6 +162,9 @@ pub struct Prefs {
     pub magnify: crate::settings::DockMagnify,
     /// The Dock's text colour (`dock_text_color`, 0xRRGGBB; `None`: the look's own). A change draws the islands again.
     pub text_color: Option<u32>,
+    /// This fork: the bar's colour (`dock_bar_color`) and Windows 11's bar and right side (`dock_w11`). A change draws the islands again.
+    pub bar_color: Option<u32>,
+    pub w11: bool,
     /// The mark of the app in front is drawn in the accent colour (`dock_active_accent`). A change draws the islands again.
     pub active_accent: bool,
     /// Colorized weather icon and temperature readout (`dock_weather_colors`). A change draws the islands again.
@@ -230,6 +233,8 @@ impl Prefs {
             magnify: s.dock_hover(),
             // (what is not a colour, as a hand-edited "white", is the look's own colour)
             text_color: rf_win::accent::parse_hex(&s.dock_text_color),
+            bar_color: rf_win::accent::parse_hex(&s.dock_bar_color),
+            w11: s.dock_w11,
             active_accent: s.dock_active_accent,
             weather_colors: s.dock_weather_colors,
             font: crate::settings::effective_dock_font(s),
@@ -3464,7 +3469,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     }
     let mut fresh = fresh;
     // (the compact tray: the strip is laid out again when the switch changed)
-    super::tray_strip::apply_compact(fresh.dock_tray_compact, fresh.dock_tray_two_rows, fresh.dock_tray_chevron_left, cx);
+    super::tray_strip::apply_compact(fresh.dock_tray_compact, fresh.dock_tray_two_rows, fresh.dock_tray_chevron_left, fresh.dock_w11, cx);
     // (the same for "show all tray icons": the strip has no cap then, and the island grows to the left as far as its icons need)
     super::tray_strip::apply_all_icons(fresh.dock_tray_all_icons, cx);
     // A size slider that is being dragged (or just was) is ahead of the file: the file may hold an earlier step of the same drag.
@@ -3522,6 +3527,8 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     let repaint = host.prefs.app_theme
         || new.app_theme
         || host.prefs.text_color != new.text_color
+        || host.prefs.bar_color != new.bar_color
+        || host.prefs.w11 != new.w11
         || host.prefs.active_accent != new.active_accent
         || host.prefs.weather_colors != new.weather_colors
         || ch.font
@@ -3537,6 +3544,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     super::look::set_follows_app_theme(new.app_theme);
     super::look::set_popup_no_glass(new.popup_no_glass);
     super::look::set_text_color(new.text_color);
+    super::look::set_bar(new.bar_color, new.w11);
     host.prefs = new.clone();
     let left = host.home().left.clone();
     crate::settings::apply_window_theme(cx);
@@ -3912,6 +3920,8 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     super::look::set_follows_app_theme(prefs.app_theme);
     super::look::set_popup_no_glass(prefs.popup_no_glass);
     super::look::set_text_color(prefs.text_color);
+    super::look::set_bar(prefs.bar_color, prefs.w11);
+    rf_win::dock::tray_strip::set_windows_side(prefs.w11);
     super::look::set_plain(prefs.effective_plain());
     super::thin::set_window_titles(prefs.window_titles);
     rf_win::dock::attention::set_ignored(cx.global::<Settings>().dock_ignore_attention);
@@ -4568,7 +4578,7 @@ mod tests {
     }
 
     fn prefs(reserve: bool, city: &str) -> Prefs {
-        Prefs { desktop_only: false, reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, fahrenheit: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, side_tall: false, side_same: true, side_size: 100, other_same: true, other_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, opaque: false, window_titles: false, opacity: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, edge_gap: 4, icon_gap: 10, magnify: crate::settings::DockMagnify::Full, text_color: None, active_accent: false, weather_colors: false, font: None, pins_main_only: false, app_icon: None, all_desktops: false, unified: false, merge_left: false }
+        Prefs { bar_color: Default::default(), w11: false, desktop_only: false, reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, fahrenheit: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, side_tall: false, side_same: true, side_size: 100, other_same: true, other_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, opaque: false, window_titles: false, opacity: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, edge_gap: 4, icon_gap: 10, magnify: crate::settings::DockMagnify::Full, text_color: None, active_accent: false, weather_colors: false, font: None, pins_main_only: false, app_icon: None, all_desktops: false, unified: false, merge_left: false }
     }
 
     fn monitor(rect: Rect, work: Rect) -> rf_win::dock::MonitorInfo {

@@ -1,0 +1,19 @@
+# "Familiar": the colours and measures of the W11 style with the program's own icons and arrangement. Its colours are
+# ../w11/theme.toml, in a theme folder of its own. Put in and taken out as the W11 style's (crates/rf-app/src/fork_run.rs).
+
+theme = "system"                      # light or dark as Windows is set
+theme_folder = "Familiar"             # the theme folder's name in the themes folder
+backdrop = "mica"
+menu_material = "acrylic"
+accent_active_tab = false
+accent_address_bar = false
+
+windows_file_explorer_theme = false   # it would bring Windows' pictures with it
+toolbar_windows_icons = false         # the program's own icons in the bar...
+sidebar_windows_icons = false         # ...and in the sidebar and the tabs
+explorer_metrics = true               # File Explorer's measures: 12 px text, 28 px Details rows
+sidebar_drive_bars = false            # no capacity bars under the drives
+hide_app_name_in_title = true         # the window is titled with the folder's name alone
+show_statusbar = true                 # item count at the bottom
+preview_open = false                  # the preview pane starts closed
+date_format = "system"                # dates as Windows writes them

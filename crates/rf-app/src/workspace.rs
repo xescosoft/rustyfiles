@@ -6575,7 +6575,7 @@ impl Workspace {
             }
         }
         if self.picker.is_none() {
-            items.extend(crate::fork_run::look_item(cx));
+            items.extend(crate::fork_run::look_items(cx));
         }
         let pos = point(px(6.), theme::titlebar_h());
         crate::fluent_menu::show_context(
