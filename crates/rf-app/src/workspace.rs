@@ -13744,15 +13744,18 @@ fn ask_drop(sources: Vec<PathBuf>, dest: PathBuf, after: Box<dyn FnOnce(Vec<Path
     let after = std::rc::Rc::new(std::cell::RefCell::new(Some(after)));
     let item = |label: &'static str, icon: L, keys: (bool, bool, bool)| {
         let (sources, dest, after) = (sources.clone(), dest.clone(), after.clone());
-        fluent_menu::Item::action(label, MenuIcon::Lucide(icon), move |_, cx| {
+        fluent_menu::Item::action(label, crate::fork_right_drag::icon(icon), move |_, cx| {
             let Some(after) = after.borrow_mut().take() else { return };
             let (ctrl, shift, alt) = keys;
             drop_with_keys(sources.clone(), dest.clone(), ctrl, shift, alt, after, cx);
         })
     };
-    let mut items = vec![item(t!("Buraya kopyala"), L::Copy, (true, false, false))];
+    // what the drop would do without the menu is in bold, as in Explorer
+    let moves = crate::ops::drop_transfer(&sources, &dest, false, false) == rf_win::fileops::Transfer::Move;
+    let programs = crate::fork_right_drag::ask_programs(&sources, &dest, cx);
+    let mut items = vec![item(t!("Buraya kopyala"), L::Copy, (true, false, false)).strong(!moves)];
     if allowed & gpui_platform_windows::dnd_hint::MOVE != 0 {
-        items.push(item(t!("Buraya taşı"), L::Scissors, (false, true, false)));
+        items.push(item(t!("Buraya taşı"), L::Scissors, (false, true, false)).strong(moves));
     }
     if allowed & gpui_platform_windows::dnd_hint::LINK != 0 && !rf_win::ftp::is_remote(&dest) {
         items.push(item(t!("Kısayolları burada oluştur"), L::Link, (false, false, true)));
@@ -13773,6 +13776,7 @@ fn ask_drop(sources: Vec<PathBuf>, dest: PathBuf, after: Box<dyn FnOnce(Vec<Path
         // The window is back in the map after the drag. Record it before the pointer can move during the probe.
         let Some((handle, at)) = cx.update(window_under_cursor) else { return };
         let (sources, dest, labels) = probe.await;
+        items.splice(0..0, programs(cx).await);
         if let Some((here_label, named_label)) = labels {
             items.push(fluent_menu::Item::Separator);
             let (s1, d1) = (sources.clone(), dest.clone());
@@ -13784,7 +13788,7 @@ fn ask_drop(sources: Vec<PathBuf>, dest: PathBuf, after: Box<dyn FnOnce(Vec<Path
             }));
         }
         items.push(fluent_menu::Item::Separator);
-        items.push(fluent_menu::Item::action(t!("İptal"), MenuIcon::Lucide(L::X), |_, _| {}));
+        items.push(fluent_menu::Item::action(t!("İptal"), crate::fork_right_drag::icon(L::X), |_, _| {}));
         let _ = cx.update(|cx| {
             let _ = handle.update(cx, |_, window, cx| {
                 fluent_menu::show(fluent_menu::Menu { quick: Vec::new(), items }, at, window, cx);

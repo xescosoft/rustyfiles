@@ -304,6 +304,8 @@ pub struct DesktopView {
     pub(super) sel: Selection,
     pub(super) typing: super::typeahead::TypeSelect,
     pub(super) press: Option<Press>,
+    /// Where the right button went down on an item: let go there it opens the menu, moved from there it drags the files.
+    pub(super) right_press: Option<(ItemId, Point<Pixels>)>,
     /// Explorer's slow second click: a click on the name of the item that was already the only one selected renames it, once the
     /// double-click time passes with no second click and no drag (`arm_slow_click`). The item and the serial of that click.
     pub(super) slow_click: Option<(ItemId, u64)>,
@@ -493,6 +495,7 @@ impl DesktopView {
             sel: Selection::default(),
             typing: TypeSelect::default(),
             press: None,
+            right_press: None,
             slow_click: None,
             slow_serial: 0,
             label_hit: false,
@@ -1312,7 +1315,7 @@ impl DesktopView {
             el = el
                 .when(nlines > label::NORMAL_LINES, |d| d.block_mouse_except_scroll())
                 .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, window, cx| this.on_tile_down(&id1, ev, window, cx)))
-                .on_mouse_down(MouseButton::Right, cx.listener(move |this, _: &MouseDownEvent, window, cx| this.on_tile_right(&id2, window, cx)));
+                .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, window, cx| this.on_tile_right(&id2, ev.position, window, cx)));
             // (a folder that would refuse the files is not lit as a target: the drop falls through to the desktop's own decision, which
             // says why)
             if takes {
@@ -1636,7 +1639,7 @@ impl Render for DesktopView {
                 });
                 let t = this.clone();
                 window.on_mouse_event(move |ev: &MouseUpEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Capture && ev.button == MouseButton::Left {
+                    if phase == DispatchPhase::Capture && matches!(ev.button, MouseButton::Left | MouseButton::Right) {
                         t.update(cx, |v, cx| v.on_pointer_up(ev, window, cx));
                     }
                 });

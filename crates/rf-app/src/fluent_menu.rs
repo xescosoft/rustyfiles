@@ -75,6 +75,8 @@ pub enum Item {
         checked: bool,
         run: Run,
         side: Option<Side>,
+        /// Written in bold: what happens without the menu, as Windows marks it.
+        strong: bool,
     },
     Sub {
         /// Shown at the row's end, where an action shows its shortcut ("Shift" on "Show more options" in a short menu).
@@ -112,7 +114,7 @@ impl Half {
 
 impl Item {
     pub fn action(label: impl Into<SharedString>, icon: MenuIcon, run: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        Item::Action { label: label.into(), icon, hint: None, mnemonic: None, enabled: true, checked: false, run: Rc::new(run), side: None }
+        Item::Action { label: label.into(), icon, hint: None, mnemonic: None, enabled: true, checked: false, run: Rc::new(run), side: None, strong: false }
     }
     /// The row gets a small button at its leading edge (see [`Side`]); the level makes room for it in every row.
     pub fn side(mut self, icon: L, tip: impl Into<SharedString>, magic: bool, run: impl Fn(&mut Window, &mut App) + 'static) -> Self {
@@ -158,6 +160,12 @@ impl Item {
     pub fn enabled(mut self, on: bool) -> Self {
         if let Item::Action { enabled, .. } = &mut self {
             *enabled = on;
+        }
+        self
+    }
+    pub fn strong(mut self, on: bool) -> Self {
+        if let Item::Action { strong, .. } = &mut self {
+            *strong = on;
         }
         self
     }
@@ -1806,8 +1814,8 @@ impl MenuView {
                 .items_center()
                 .child(div().h(px(1.)).flex_1().mx(px(m.sep_inset)).bg(p.divider))
                 .into_any_element(),
-            Item::Action { label, icon, hint, enabled, checked, side, .. } => {
-                let enabled = *enabled;
+            Item::Action { label, icon, hint, enabled, checked, side, strong, .. } => {
+                let (enabled, strong) = (*enabled, *strong);
                 let side = side_col.then(|| side.as_ref().filter(|_| enabled).map(|s| side_button(level, ix, s, p, cx)));
                 let content = if self.surface.glass() {
                     // the tick is in the leading column and the icon keeps its place after it
@@ -1841,6 +1849,7 @@ impl MenuView {
                 };
                 div()
                     .id(("mr", level * 1000 + ix))
+                    .when(strong, |d| d.font_weight(FontWeight::BOLD))
                     .h(px(m.row_h))
                     .flex_shrink_0()
                     // (the liquid highlight is the capsule behind the rows, not a fill of the row)
@@ -1949,7 +1958,7 @@ fn explorer_icon_color(icon: L, dark: bool) -> Option<Hsla> {
 }
 
 fn placeholder(text: &str) -> Item {
-    Item::Action { label: text.to_string().into(), icon: MenuIcon::None, hint: None, mnemonic: None, enabled: false, checked: false, run: Rc::new(|_, _| {}), side: None }
+    Item::Action { label: text.to_string().into(), icon: MenuIcon::None, hint: None, mnemonic: None, enabled: false, checked: false, run: Rc::new(|_, _| {}), side: None, strong: false }
 }
 
 /// Every side button as a row of its own, right under its row (Settings › General › "Variants as buttons beside their command" off), in
@@ -1958,14 +1967,14 @@ fn expand_sides(items: Vec<Item>) -> Vec<Item> {
     let mut out = Vec::with_capacity(items.len() + 2);
     for item in items {
         match item {
-            Item::Action { label, icon, hint, mnemonic, enabled, checked, run, side: Some(s) } => {
-                out.push(Item::Action { label, icon, hint, mnemonic, enabled, checked, run, side: None });
-                out.push(Item::Action { label: s.tip, icon: MenuIcon::Lucide(s.icon), hint: s.keys, mnemonic: None, enabled, checked: false, run: s.run, side: None });
+            Item::Action { label, icon, hint, mnemonic, enabled, checked, run, side: Some(s), strong } => {
+                out.push(Item::Action { label, icon, hint, mnemonic, enabled, checked, run, side: None, strong });
+                out.push(Item::Action { label: s.tip, icon: MenuIcon::Lucide(s.icon), hint: s.keys, mnemonic: None, enabled, checked: false, run: s.run, side: None, strong: false });
             }
             // (a pair row's halves are rows of their own too: the right one first, as they stood before)
             Item::Pair { left, right } => {
-                out.push(Item::Action { label: right.label, icon: MenuIcon::Lucide(right.icon), hint: None, mnemonic: None, enabled: true, checked: false, run: right.run, side: None });
-                out.push(Item::Action { label: left.label, icon: MenuIcon::Lucide(left.icon), hint: None, mnemonic: None, enabled: true, checked: false, run: left.run, side: None });
+                out.push(Item::Action { label: right.label, icon: MenuIcon::Lucide(right.icon), hint: None, mnemonic: None, enabled: true, checked: false, run: right.run, side: None, strong: false });
+                out.push(Item::Action { label: left.label, icon: MenuIcon::Lucide(left.icon), hint: None, mnemonic: None, enabled: true, checked: false, run: left.run, side: None, strong: false });
             }
             Item::Sub { hint, mnemonic, label, icon, items: Sub::Items(inner), click } => {
                 out.push(Item::Sub { hint, mnemonic, label, icon, items: Sub::Items(Rc::new(expand_sides((*inner).clone()))), click })

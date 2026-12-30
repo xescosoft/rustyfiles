@@ -23,6 +23,8 @@ use windows::core::{BOOL, GUID, IUnknownImpl, Interface, PCSTR, PCWSTR, PSTR, im
 
 use crate::sta::MENU_HOOK;
 
+pub mod fork_drop;
+
 const CMIC_MASK_UNICODE: u32 = 0x4000;
 use crate::wide::wide;
 

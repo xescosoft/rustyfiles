@@ -151,6 +151,9 @@ Té les vostres icones i el vostre fons de pantalla. Per veure'l:
 - Feu **doble clic** en un espai buit del Dock, o
 - premeu **Windows+D**.
 
+Si arrossegueu una icona amb el **botó dret**, en deixar-la anar surt un menú: **Copia aquí**, **Mou aquí**, **Crea dreceres aquí** o
+**Cancel·la**. A les carpetes del programa funciona igual.
+
 Les opcions són a **Dock i escriptori → Escriptori**. Si les icones us surten desordenades, allà hi ha **Copia la disposició de l'escriptori de Windows**.
 
 ## 4. Tasques de cada dia

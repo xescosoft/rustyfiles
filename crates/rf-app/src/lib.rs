@@ -47,6 +47,7 @@ mod fast_start;
 mod brand;
 mod fork_about;
 mod fork_progress;
+mod fork_right_drag;
 mod fork_run;
 #[cfg(windows)]
 mod fork_setup;

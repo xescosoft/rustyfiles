@@ -482,7 +482,7 @@ const BLOCKED_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Shell Exte
 
 /// Classes listed under `Shell Extensions\Blocked` (the user's and the machine's): Explorer leaves them out of its menu, and tools
 /// such as ContextMenuManager hide a packaged command by adding it there (issue 241).
-fn blocked() -> Vec<GUID> {
+pub(crate) fn blocked() -> Vec<GUID> {
     blocked_in(&[windows_registry::CURRENT_USER, windows_registry::LOCAL_MACHINE], BLOCKED_KEY)
 }
 

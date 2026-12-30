@@ -330,10 +330,11 @@ impl DesktopView {
         if !paths.is_empty() && crate::ops::drop_makes_links(ctrl, shift, alt, gpui_platform_windows::dnd_hint::allowed()) {
             return self.make_links(paths, dir, Style::Pasted, Some(at), cx);
         }
-        if paths.is_empty() || rf_win::dnd::is_invalid_drop(&paths, &dir) {
+        let kind = crate::ops::drop_transfer(&paths, &dir, ctrl, shift);
+        // (a copy into the items' own folder is a duplicate of them)
+        if paths.is_empty() || rf_win::dnd::is_invalid_drop_as(&paths, &dir, kind) {
             return;
         }
-        let kind = crate::ops::drop_transfer(&paths, &dir, ctrl, shift);
         let this = cx.entity().downgrade();
         crate::workspace::transfer_dropped(cx, kind, paths, dir, move |arrived, cx| select_arrived(&this, arrived, Some(at), cx));
     }

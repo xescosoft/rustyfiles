@@ -24,6 +24,7 @@ use super::select::{Dir, Mods, item_at, rect_of};
 use super::view::{Band, BandFade, DesktopView, Drag, Press};
 use super::{ExtendEnd, ExtendHome, ExtendLeft, ExtendRight, IconsLarge, IconsMedium, IconsSmall};
 use crate::actions::*;
+use crate::fork_right_drag::Step;
 
 /// How far a press must move before it is a drag (the file list uses the same).
 const DRAG_START: f32 = 6.0;
@@ -205,7 +206,7 @@ impl DesktopView {
     // ---------- mouse: press, band, drag ----------
 
     pub(super) fn cancel_pointer(&mut self, cx: &mut Context<Self>) {
-        if self.press.take().is_some() | self.band.take().is_some() | self.drag.take().is_some() | self.ext_hover.take().is_some() {
+        if self.press.take().is_some() | self.right_press.take().is_some() | self.band.take().is_some() | self.drag.take().is_some() | self.ext_hover.take().is_some() {
             cx.notify();
         }
     }
@@ -298,7 +299,9 @@ impl DesktopView {
         .detach();
     }
 
-    pub(super) fn on_tile_right(&mut self, id: &ItemId, window: &mut Window, cx: &mut Context<Self>) {
+    /// The menu opens when the button comes up (`on_pointer_up`), as in Explorer: a move before that drags the files, and their drop asks
+    /// what to do.
+    pub(super) fn on_tile_right(&mut self, id: &ItemId, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
         self.slow_click = None;
         self.label_hit = false;
@@ -315,7 +318,7 @@ impl DesktopView {
         } else {
             self.sel.only(id);
         }
-        self.show_item_menu(window, cx);
+        self.right_press = Some((id.clone(), at));
         cx.notify();
     }
 
@@ -376,6 +379,14 @@ impl DesktopView {
     /// The window-level mouse move: the rubber band grows, a press becomes a drag, a drag follows the pointer.
     pub(super) fn on_pointer_move(&mut self, ev: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
         let pt = self.map.to_canvas(f32::from(ev.position.x), f32::from(ev.position.y));
+        if let Some((_, at)) = &self.right_press {
+            match crate::fork_right_drag::step(*at, ev.position, ev.pressed_button) {
+                Step::Wait => {}
+                Step::Over => self.right_press = None,
+                Step::Drag => self.begin_right_drag(window, cx),
+            }
+            return;
+        }
         let left = ev.pressed_button == Some(MouseButton::Left);
         if !left {
             self.cancel_pointer(cx);
@@ -438,6 +449,23 @@ impl DesktopView {
         cx.notify();
     }
 
+    /// The system's drag from the first move: only it tells the drop, here or in another program, which button it was made with. Icons
+    /// that are no files (This PC, the bin), and files nothing may be moved from, are not dragged: the button still opens their menu.
+    fn begin_right_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((id, at)) = self.right_press.clone() else { return };
+        let ids = self.sel.drag_ids(&id, &self.placed);
+        let files = !ids.is_empty() && ids.iter().all(|i| self.item(i).is_some_and(|it| !it.is_virtual()));
+        if !files || self.read_only() || self.under_public(&self.paths_of(&ids)) {
+            return;
+        }
+        self.right_press = None;
+        self.sel.drag_began();
+        self.drag_icons.clear();
+        let start = self.map.to_canvas(f32::from(at.x), f32::from(at.y));
+        self.drag = Some(Drag { ids, grabbed: id, start, cur: start, over: None, files });
+        self.leave_window_with_the_drag(window, cx);
+    }
+
     /// The pointer left the window with files in the drag: the system's drag takes over (as in the file list), so that other programs
     /// can receive them. Not in the read-only preview: a drag out can MOVE files.
     fn leave_window_with_the_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -478,7 +506,15 @@ impl DesktopView {
         cx.notify();
     }
 
-    pub(super) fn on_pointer_up(&mut self, _ev: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_pointer_up(&mut self, ev: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if ev.button == MouseButton::Right && self.right_press.take().is_some() {
+            self.show_item_menu(window, cx);
+            cx.notify();
+            return;
+        }
+        if ev.button != MouseButton::Left {
+            return;
+        }
         if let Some(b) = self.band.take() {
             // the band fades out where it was let go, as KDE Plasma's does, unless animations are off: then it is gone at once
             let r = rect_of(b.start, b.cur);
@@ -667,15 +703,20 @@ impl DesktopView {
         }
         let (action, ids, _) = self.plan_external(&paths, over.clone(), pt);
         // let go with the right button: asked first, as in a folder window and in Explorer (issue 6396)
-        let takes = matches!(action, DropAction::TakeIn | DropAction::HandTo { accepts: Accepts::Folder, .. });
+        // (the desktop's own files too, let go on another place of it: Move here moves the icons)
+        let takes = matches!(action, DropAction::TakeIn | DropAction::MoveIcons { .. } | DropAction::HandTo { accepts: Accepts::Folder, .. });
         if takes && self.asked_keys.is_none() && gpui_platform_windows::dnd_hint::right_button() {
             return self.ask_drop(paths, over, pt, window, cx);
         }
         match action {
             DropAction::MoveIcons { .. } => {
                 // Alt or Ctrl+Shift: shortcuts to them where they were let go, the icons stay (issue 862)
-                if self.links_on_desktop(paths, pt, cx) {
+                if self.links_on_desktop(paths.clone(), pt, cx) {
                     return cx.notify();
+                }
+                // Copy here, chosen after a drag with the right button: a second copy beside the first
+                if self.asked_keys.is_some_and(|(ctrl, ..)| ctrl) {
+                    return self.take_in(paths, pt, window, cx);
                 }
                 // the item that was grabbed is not known to the drop: the first one stands for the others, which keep their distance
                 let first = ids.first().cloned();
@@ -695,13 +736,13 @@ impl DesktopView {
     /// The menu of a right-button drop (Copy here, Move here, Create shortcuts here, Cancel), where the items were let go. A choice
     /// carries the drop out as the keys for it would.
     fn ask_drop(&mut self, paths: Vec<PathBuf>, over: Option<Over>, pt: (i32, i32), window: &mut Window, cx: &mut Context<Self>) {
-        use crate::fluent_menu::{self, Item, Menu, MenuIcon};
+        use crate::fluent_menu::{self, Item, Menu};
         use gpui_platform_windows::dnd_hint;
         use rf_ui::IconName as L;
         let me = cx.entity().downgrade();
         let row = |label: &'static str, icon: L, keys: (bool, bool, bool)| {
             let (me, paths, over) = (me.clone(), paths.clone(), over.clone());
-            Item::action(label, MenuIcon::Lucide(icon), move |window, cx| {
+            Item::action(label, crate::fork_right_drag::icon(icon), move |window, cx| {
                 let _ = me.update(cx, |v, cx| {
                     v.asked_keys = Some(keys);
                     v.drop_external(paths.clone(), over.clone(), pt, window, cx);
@@ -711,15 +752,24 @@ impl DesktopView {
         };
         // (what the source allows is known only while the drop is handled)
         let allowed = dnd_hint::allowed();
-        let mut items = vec![row(crate::t!("Buraya kopyala"), L::Copy, (true, false, false))];
+        // the folder under the pointer, or the desktop's own; what the drop would do without the menu is in bold, as in Explorer
+        let (action, _, own) = self.plan_external(&paths, over.clone(), pt);
+        let dest = match &action {
+            DropAction::HandTo { target, .. } => self.path_of(target),
+            _ => self.backend.as_ref().and_then(|b| b.target_dir()),
+        };
+        let moves = (own && matches!(action, DropAction::MoveIcons { .. }))
+            || dest.as_ref().is_some_and(|d| crate::ops::drop_transfer(&paths, d, false, false) == rf_win::fileops::Transfer::Move);
+        let programs = dest.map(|d| crate::fork_right_drag::ask_programs(&paths, &d, cx));
+        let mut items = vec![row(crate::t!("Buraya kopyala"), L::Copy, (true, false, false)).strong(!moves)];
         if allowed & dnd_hint::MOVE != 0 {
-            items.push(row(crate::t!("Buraya taşı"), L::Scissors, (false, true, false)));
+            items.push(row(crate::t!("Buraya taşı"), L::Scissors, (false, true, false)).strong(moves));
         }
         if allowed & dnd_hint::LINK != 0 {
             items.push(row(crate::t!("Kısayolları burada oluştur"), L::Link, (false, false, true)));
         }
         items.push(Item::Separator);
-        items.push(Item::action(crate::t!("İptal"), MenuIcon::Lucide(L::X), |_, _| {}));
+        items.push(Item::action(crate::t!("İptal"), crate::fork_right_drag::icon(L::X), |_, _| {}));
         let (x, y) = self.map.to_window(pt.0, pt.1);
         let at = point(px(x), px(y));
         // A drag of our own may still be ending on its thread, and a menu opened before that is closed by it (issue 2714).
@@ -729,6 +779,9 @@ impl DesktopView {
                 cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
             }
             cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
+            if let Some(programs) = programs {
+                items.splice(0..0, programs(cx).await);
+            }
             let _ = cx.update(|window, cx| {
                 fluent_menu::show_on_desktop(Menu { quick: Vec::new(), items }, at, window, cx);
             });

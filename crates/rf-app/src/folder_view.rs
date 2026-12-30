@@ -2376,6 +2376,8 @@ pub struct FolderView {
     /// menu opened on the press, so a right-button drag never started). The columns layout still opens it on the press.
     /// With the entry it was on.
     right_press: Option<(Point<Pixels>, u32)>,
+    /// The same for an item of another column or of Home's recent list.
+    side_right: Option<crate::fork_right_drag::SidePress>,
     /// The item of Home's recent list that a click selected: shown in the preview pane, given to the menu (issue 440).
     home_selected: Option<PathBuf>,
     /// Home's tiles that a click can select, group by group as drawn, for the arrow keys (issue 2072); set by `render_home`.
@@ -2967,6 +2969,7 @@ impl FolderView {
             home_press: None,
             side_press: None,
             right_press: None,
+            side_right: None,
             home_selected: None,
             home_groups: Vec::new(),
             home_at: None,
@@ -10848,12 +10851,32 @@ impl FolderView {
         crate::hover_tip::press(cx);
         self.hover_pick = None;
         self.right_press = None;
+        self.side_right = None;
         window.focus(&self.focus, cx);
         self.selected.clear();
         self.bump_selection();
         self.focus_walk = false;
         cx.notify();
         self.show_context_menu(true, window, cx);
+    }
+
+    /// The pointer moved with an item of another column, or of Home's recent list, held with the right button.
+    fn side_right_moved(&mut self, ev: &MouseMoveEvent) {
+        use crate::fork_right_drag::Step;
+        match self.side_right.as_ref().map(|r| r.step(ev.position, ev.pressed_button)) {
+            Some(Step::Wait) | None => {}
+            Some(Step::Over) => self.side_right = None,
+            Some(Step::Drag) => {
+                let Some(r) = self.side_right.take() else { return };
+                let items = if r.column.is_some() {
+                    vec![r.item]
+                } else {
+                    let shown = self.home_groups.iter().find(|g| g.kind == 5).map(|g| g.items.as_slice()).unwrap_or(&[]);
+                    recent_drag_paths(&r.item, &self.recent_selected, shown)
+                };
+                crate::ops::drag_paths_out(items);
+            }
+        }
     }
 
     /// `at`: where the press was. The list follows the button from there: a drag, or the menu on the release.
@@ -12853,6 +12876,8 @@ impl FolderView {
                         cx.listener(|this, _: &MouseUpEvent, window, cx| {
                             if this.right_press.take().is_some() {
                                 this.show_context_menu(false, window, cx);
+                            } else if let Some((dir, name)) = this.side_right.take().and_then(|r| r.column) {
+                                this.menu_in_column(dir, name, window, cx);
                             }
                         }),
                     )
@@ -12904,6 +12929,10 @@ impl FolderView {
                                                 v.right_press = None;
                                                 v.start_drag_out(grabbed, window, cx);
                                             }
+                                            return;
+                                        }
+                                        if v.side_right.is_some() {
+                                            v.side_right_moved(ev);
                                             return;
                                         }
                                         if let Some((path, at)) = v.side_press.take() {
@@ -13994,6 +14023,10 @@ impl FolderView {
                         cx.listener(move |this, ev: &MouseDownEvent, _, _| this.home_press = Some((target.clone(), ev.position)))
                     })
                     .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _, _| {
+                        if this.side_right.is_some() {
+                            this.side_right_moved(ev);
+                            return;
+                        }
                         let Some((path, at)) = this.home_press.as_ref() else { return };
                         if ev.pressed_button != Some(MouseButton::Left) {
                             this.home_press = None;
@@ -14008,13 +14041,24 @@ impl FolderView {
                         }
                     }))
                     // a right click: the item selected and Windows' menu for it (copy, delete, Open with, Properties…), issue 440
+                    // The menu opens when the button comes up: a move before that drags the item.
                     .on_mouse_down(MouseButton::Right, {
                         let target = target.clone();
-                        cx.listener(move |this, _: &MouseDownEvent, window, cx| {
+                        cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
                             cx.stop_propagation();
                             this.home_selected = Some(target.clone());
                             this.home_tile = None;
+                            this.side_right = Some(crate::fork_right_drag::SidePress { at: ev.position, item: target.clone(), column: None, drags: drags_as_it_is(&target) });
                             cx.notify();
+                        })
+                    })
+                    .on_mouse_up(MouseButton::Right, {
+                        let target = target.clone();
+                        cx.listener(move |this, _: &MouseUpEvent, window, cx| {
+                            if this.side_right.take().is_none_or(|r| r.item != target) {
+                                return;
+                            }
+                            cx.stop_propagation();
                             // Settings › "rustyfiles' menu on Recent items" (issue 594): its own menu, as on any item of a folder
                             if crate::settings::home_recent_own_menu() {
                                 this.show_context_menu(false, window, cx);
@@ -15731,10 +15775,19 @@ fn static_column(
                                 }
                             })
                             .on_mouse_down(MouseButton::Right, {
-                                let (view, dir, name) = (view.clone(), dir.clone(), e.name.to_string());
-                                move |_, window, cx| {
+                                let (view, dir, name, target) = (view.clone(), dir.clone(), e.name.to_string(), target.clone());
+                                // (the menu opens when the button comes up: a move before that drags the item)
+                                move |ev: &MouseDownEvent, _, cx| {
                                     cx.stop_propagation();
-                                    view.update(cx, |v, cx| v.menu_in_column(dir.clone(), name.clone(), window, cx));
+                                    view.update(cx, |v, _| {
+                                        v.right_press = None;
+                                        v.side_right = Some(crate::fork_right_drag::SidePress {
+                                            at: ev.position,
+                                            drags: drags_as_it_is(&target),
+                                            item: target.clone(),
+                                            column: Some((dir.clone(), name.clone())),
+                                        });
+                                    });
                                 }
                             })
                             // a middle click on a folder opens it in a new tab, as in the list's own column (issue 318);

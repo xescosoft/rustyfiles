@@ -465,7 +465,7 @@ pub(crate) fn device_of(name: &str) -> Option<&str> {
 }
 
 /// Whether `s` is a name in the shell's namespace (`::{CLSID}\...`: a phone, This PC's devices) rather than a path on a disk.
-pub(crate) fn is_namespace_name(s: &str) -> bool {
+pub fn is_namespace_name(s: &str) -> bool {
     s.trim_start().starts_with("::")
 }
 
