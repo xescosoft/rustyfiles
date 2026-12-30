@@ -1493,7 +1493,8 @@ fn open_volume(cx: &mut App) {
 /// Whether a right click on the volume symbol opens its menu: only with the switch "Ses simgesine sağ tık menüyü açsın" on
 /// (off by default, so the released right click, the output devices at once, stays).
 fn volume_right_click_opens_menu(cx: &App) -> bool {
-    volume_right_click_menu(cx.try_global::<crate::settings::Settings>().map(|s| s.dock_volume_right_click_menu))
+    // (this fork's W11 style: Windows' own menu)
+    cx.try_global::<crate::settings::Settings>().is_some_and(crate::fork_run::windows_parts) || volume_right_click_menu(cx.try_global::<crate::settings::Settings>().map(|s| s.dock_volume_right_click_menu))
 }
 
 /// The decision itself, apart from where the setting is read: no setting read yet is off, as the default is.

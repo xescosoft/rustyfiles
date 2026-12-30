@@ -30,9 +30,12 @@ pub const BOTTOM_H: f32 = 36.0;
 /// This fork, with the W11 style (`w11_centre.rs`): the grid's columns, a row of it with the names under the buttons, the room over it,
 /// and a slider's line.
 pub const GRID_COLS: usize = 3;
-pub const GRID_H: f32 = 86.0;
-pub const GRID_TOP: f32 = 8.0;
-pub const LINE_H: f32 = 36.0;
+pub const GRID_H: f32 = 96.0;
+pub const GRID_TOP: f32 = 12.0;
+/// The rows seen at once (more are pages), and the room under them for the line over the sliders.
+pub const GRID_ROWS: usize = 2;
+pub const GRID_UNDER: f32 = 5.0;
+pub const LINE_H: f32 = 42.0;
 /// A round button at the head of a slider (the speaker, the microphone, a display's number): what an item of a row that opens one
 /// item at a time is while it is not the open one.
 pub const HEAD: f32 = 28.0;
@@ -236,10 +239,10 @@ fn base(s: &Shown) -> Vec<Section> {
     if let Some(buttons) = s.windows {
         return [
             s.in_use.then_some(Section::InUse),
-            (buttons > 0).then(|| Section::Grid(buttons.div_ceil(GRID_COLS))),
+            (buttons > 0).then(|| Section::Grid(buttons.div_ceil(GRID_COLS).min(GRID_ROWS))),
             s.media.then_some(Section::Media),
-            s.sound.then_some(Section::SoundLine),
             (s.brightness > 0).then_some(Section::BrightnessLine),
+            s.sound.then_some(Section::SoundLine),
         ]
         .into_iter()
         .flatten()
@@ -271,11 +274,11 @@ pub fn layout(s: &Shown) -> Layout {
     let mut all = base(s);
     if s.windows.is_some() {
         // (a list takes the whole panel, over its foot)
-        let after = vec![Section::Bottom];
-        let Some((kind, rows)) = s.detail else { return Layout { before: all, area: None, after } };
+        let Some((kind, rows)) = s.detail else { return Layout { before: all, area: None, after: vec![Section::Bottom] } };
+        all.push(Section::Bottom);
         let room = all.iter().map(section_height).sum::<f32>() + GAP * all.len().saturating_sub(1) as f32;
         let area = Area { kind, height: room.max(detail_height(rows.min(DETAIL_USABLE_ROWS))), covered: all, room, upwards: true };
-        return Layout { before: Vec::new(), area: Some(area), after };
+        return Layout { before: Vec::new(), area: Some(area), after: Vec::new() };
     }
     let owner = s.detail.and_then(|(d, rows)| {
         // (the outputs and the inputs both open out of the sound card, which has the speaker and the microphone)
@@ -313,7 +316,7 @@ pub fn section_height(s: &Section) -> f32 {
         Section::Sound => SOUND_H,
         Section::Brightness(_) => BRIGHTNESS_H,
         Section::Bottom => BOTTOM_H,
-        Section::Grid(rows) => GRID_TOP + *rows as f32 * GRID_H,
+        Section::Grid(rows) => GRID_TOP + *rows as f32 * GRID_H + GRID_UNDER,
         Section::SoundLine | Section::BrightnessLine => LINE_H,
     }
 }
@@ -1473,7 +1476,7 @@ mod tests {
     #[test]
     fn windows_panel_keeps_its_height_under_a_list() {
         let all = Shown { sound: true, brightness: 2, windows: Some(8), ..Default::default() };
-        assert_eq!(sections(&all), vec![Section::Grid(3), Section::SoundLine, Section::BrightnessLine, Section::Bottom]);
+        assert_eq!(sections(&all), vec![Section::Grid(2), Section::BrightnessLine, Section::SoundLine, Section::Bottom]);
         for d in [Detail::Wifi, Detail::Outputs, Detail::Mixer] {
             assert_eq!(height(&Shown { detail: Some((d, 20)), ..all }), height(&all));
         }

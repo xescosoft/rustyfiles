@@ -300,6 +300,8 @@ pub struct CcView {
     mixer_drag: Vec<((String, Option<String>), f32)>,
     /// The programs' icons in the mixer (the dock's own loading, `icons.rs`), kept while the panel lives.
     icons: RefCell<IconCache>,
+    /// The page of the W11 style's grid (`w11_centre.rs`).
+    grid_page: usize,
     /// The height last given to the window (logical px).
     reported: f32,
     _subs: Vec<Subscription2>,
@@ -396,6 +398,7 @@ impl CcView {
             mixer: Vec::new(),
             mixer_drag: Vec::new(),
             icons: RefCell::new(IconCache::default()),
+            grid_page: 0,
             reported: 0.0,
             _subs: subs,
         }
@@ -1810,6 +1813,8 @@ impl CcView {
         let slider_w = cc_model::open_slider(open_w, inner_width);
         let moving = self.sound_swap.open() == open;
         let mut row = h_flex().h(px(cc_model::HEAD)).gap(px(cc_model::ROW_GAP)).items_center();
+        // (Windows' has the mixer's picture beside the chevron)
+        let (open_w, slider_w) = if look.windows { w11::line_widths(inner_width) } else { (open_w, slider_w) };
         for side in sides.iter().copied() {
             let is_open = side == open;
             let share = if sides.len() > 1 && moving { self.sound_swap.share(side, now) } else { f32::from(u8::from(is_open)) };
@@ -1843,7 +1848,7 @@ impl CcView {
             mic.device.clone()
         };
         if look.windows {
-            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row.child(chevron)).into_any_element());
+            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row.child(self.w11_devices(detail, list_tip, look, cx))).into_any_element());
         }
         Some(
             self.card(look)
@@ -1903,6 +1908,9 @@ impl CcView {
                 RadioKind::WiFi => "cc-wifi-switch".into(),
                 RadioKind::Bluetooth => "cc-bluetooth-switch".into(),
             };
+            if look.windows {
+                return self.w11_switch(kind, power, look, cx);
+            }
             crate::liquid::switch_track(id, &look.theme, power == RadioPower::On, power == RadioPower::Disabled, move |_, cx| {
                 let _ = me.update(cx, |this, cx| this.press_radio(kind, cx));
             })
@@ -1913,8 +1921,8 @@ impl CcView {
             .px(px(8.))
             .items_center()
             .justify_between()
-            .when(look.windows, |d| d.px_0().gap(px(8.)).child(self.w11_back(look, cx)))
-            .child(div().when(look.windows, |d| d.flex_1()).truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
+            .when(look.windows, |d| d.h(px(w11::PAGE_HEAD)).px(px(10.)).gap(px(8.)).child(self.w11_back(look, cx)))
+            .child(div().truncate().text_sm().map(|d| if look.windows { d.flex_1() } else { d.font_weight(FontWeight::SEMIBOLD) }).child(title))
             .children(switch)
             .into_any_element()
     }
@@ -1943,7 +1951,8 @@ impl CcView {
             .border_1()
             .border_color(transparent_black())
             .text_sm()
-            .child(div().w(px(14.)).flex_shrink_0().children(icon.map(|i| Icon::new(i).size(icon::SM).text_color(look.pal.text().hsla()))))
+            .when(look.windows, |d| d.h(px(40.)).px(px(12.)).gap(px(14.)).rounded(px(4.)))
+            .child(div().w(px(14.)).flex_shrink_0().children(icon.map(|i| if look.windows { super::w11_side::panel_symbol(i, 16., look.pal.text().hsla()) } else { Icon::new(i).size(icon::SM).text_color(look.pal.text().hsla()).into_any_element() })))
             .child(body)
             .children(note.map(|n| div().flex_shrink_0().text_xs().text_color(secondary).child(n)))
             .children(mark.map(|m| Icon::new(m).size(icon::XS).text_color(secondary)));
@@ -1969,6 +1978,10 @@ impl CcView {
 
     /// The last row of a detail: the way to Windows' own page for it.
     fn detail_link(&self, id: &'static str, text: &'static str, uri: &'static str, look: &Look, cx: &mut Context<Self>) -> AnyElement {
+        if look.windows && id != "cc-wifi-location" {
+            // (in the page's foot)
+            return div().into_any_element();
+        }
         self.detail_row((id, 0), Some(L::Settings), text.to_string(), None, None, look, Some(Rc::new(move |this, _, cx| this.open_settings(uri, cx))), cx)
     }
 
@@ -2135,7 +2148,7 @@ impl CcView {
                         Some(t!("Bağlı"))
                     } else if joining {
                         Some(t!("Bağlanıyor…"))
-                    } else if n.known() {
+                    } else if n.known() && !look.windows {
                         Some(t!("Kayıtlı"))
                     } else {
                         None
@@ -2144,7 +2157,9 @@ impl CcView {
                     let click: RowClick = Rc::new(move |this, window, cx| this.choose_network(&ssid, window, cx));
                     // (the mark at the right: a way out to the browser for a network that wants a sign-in, else the lock of one with a password)
                     let mark = if portal { Some(L::ExternalLink) } else { n.needs_password().then_some(L::Lock) };
-                    rows.push(self.detail_row(("cc-wifi-net", i), Some(cc_model::signal_icon(n.bars)), n.ssid.clone(), note.map(str::to_string), mark, look, Some(click), cx));
+                    rows.push(if look.windows { self.w11_network(i, n, note, look, click, cx) } else {
+                        self.detail_row(("cc-wifi-net", i), Some(cc_model::signal_icon(n.bars)), n.ssid.clone(), note.map(str::to_string), mark, look, Some(click), cx)
+                    });
                     // the network whose password is asked for: the field, right under its row
                     if self.wifi_asking.as_deref() == Some(n.ssid.as_str()) {
                         rows.extend(self.wifi_password_row(look, cx));
@@ -2155,7 +2170,7 @@ impl CcView {
         }
         // a scan by hand: the list is scanned when it opens and Windows scans now and then, but a network just switched on (a phone's
         // hotspot) showed only after closing and opening the list again (Discord, 2026-12-14)
-        if w.power == RadioPower::On && w.listing != Listing::Denied {
+        if w.power == RadioPower::On && w.listing != Listing::Denied && !look.windows {
             let click: RowClick = Rc::new(|this, _, cx| {
                 if let Some(live) = &this.live {
                     live.wifi.scan();
@@ -2229,6 +2244,7 @@ impl CcView {
             RadioPower::Off => rows.push(self.detail_line(t!("Bluetooth kapalı"), look)),
             RadioPower::On if b.devices.is_empty() => rows.push(self.detail_line(t!("Eşleşmiş cihaz yok"), look)),
             RadioPower::On => {
+                rows.extend(look.windows.then(|| self.w11_devices_title()));
                 for (i, d) in b.devices.iter().enumerate() {
                     let icon = if d.audio {
                         L::Headphones
@@ -2252,6 +2268,7 @@ impl CcView {
                         Rc::new(move |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| this.choose_bt(&address, connected, cx)) as RowClick
                     });
                     let row = match state {
+                        _ if look.windows => self.w11_device(i, d, state, look, click, cx),
                         Some(state) => {
                             // (two lines in the height of one row, so that the card's height stays what `cc_model` counts)
                             let body = v_flex()
@@ -2303,6 +2320,8 @@ impl CcView {
             Section::Grid(_) => vec![self.w11_grid(look, words, cx)],
             Section::Sound | Section::SoundLine => self.render_sound(panel_width, look, words, cx).into_iter().collect(),
             Section::Brightness(_) | Section::BrightnessLine => self.render_brightness(panel_width, look, cx).into_iter().collect(),
+            // (the quick buttons and the panel's own are in the grid)
+            Section::Bottom if look.windows => vec![self.w11_foot(look, words, cx)],
             Section::Bottom => vec![self.render_bottom(panel_width, look, words, cx)],
             Section::Detail(..) => Vec::new(),
         }
@@ -2331,6 +2350,11 @@ impl CcView {
         }
         // (the card takes the pointer: what is under it is not pressed through it)
         let mut card = div().absolute().left_0().right_0().occlude().opacity((t * 2.5).clamp(0.0, 1.0));
+        if look.windows {
+            // (the whole panel, to its edges)
+            card = card.left(px(-cc_model::PAD)).right(px(-cc_model::PAD)).bottom(px(-cc_model::PAD));
+            return place.child(card.child(self.w11_page(area.kind, area.card(t) + 2. * cc_model::PAD * t.clamp(0., 1.), panel_width, look, words, cx))).into_any_element();
+        }
         card = if area.upwards { card.bottom_0() } else { card.top_0() };
         place.child(card.child(self.render_detail(area.kind, area.card(t), panel_width, look, words, cx))).into_any_element()
     }
@@ -2354,7 +2378,6 @@ impl CcView {
             Detail::Network => self.detail_network(look, words, cx),
         };
         self.card(look)
-            .when(look.windows, |d| d.bg(transparent_black()))
             .h(px(height))
             .flex_shrink_0()
             .p(px(cc_model::DETAIL_PAD))
@@ -2385,6 +2408,8 @@ impl CcView {
         let inner_width = cc_model::card_inner_width(panel_width);
         let open_w = cc_model::open_width(screens.len(), inner_width);
         let slider_w = cc_model::open_slider(open_w, inner_width);
+        // (as long as the sound's, over it)
+        let (open_w, slider_w) = if look.windows && !several { w11::line_widths(inner_width) } else { (open_w, slider_w) };
         let mut row = h_flex().h(px(cc_model::HEAD)).gap(px(cc_model::ROW_GAP)).items_center();
         for (i, b) in screens {
             let is_open = i == open;
@@ -2442,7 +2467,6 @@ impl CcView {
         // (where rustyfiles is the shell there is no Explorer, and nothing that would answer Win+A)
         let windows = self.windows_shell && cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_cc_windows_button);
         let (size, gap) = cc_model::bottom_buttons(quick.len() + 3 + usize::from(windows), (panel_width - 2.0 * cc_model::PAD).max(0.0));
-        let (size, gap) = if look.windows { (32.0, 4.0) } else { (size, gap) };
         let mut left = h_flex().gap(px(gap)).items_center();
         for q in quick {
             let stop = self.stop("cc-quick", q as usize, cx);
@@ -2468,10 +2492,6 @@ impl CcView {
             )
             .child(self.round_button("cc-snip", L::Scissors, size, false, look, (Some(&snip_focus), Some(t!("Ekran alıntısı")))).on_click(cx.listener(|this, _, _, cx| this.start_snip(cx))))
             .child(self.round_button("cc-gear", L::Settings, size, false, look, (Some(&focus), Some(t!("Ayarlar")))).on_click(cx.listener(|this, _, _, cx| this.open_settings("ms-settings:", cx))));
-        if look.windows {
-            // (the quick buttons are in the grid)
-            return self.w11_foot(right, look, words, cx);
-        }
         h_flex().h(px(cc_model::BOTTOM_H)).flex_shrink_0().items_center().justify_between().child(left).child(right).into_any_element()
     }
 }

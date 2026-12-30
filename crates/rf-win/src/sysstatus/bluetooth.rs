@@ -23,6 +23,51 @@ use super::{Subscription, init_mta};
 
 pub use super::radio::Power;
 
+/// What a device is, for its picture (this fork).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Kind {
+    #[default]
+    Other,
+    Computer,
+    Phone,
+    Headset,
+    Speaker,
+    Keyboard,
+    Mouse,
+    Gamepad,
+    Watch,
+}
+
+/// The kind a classic device tells with its class (major, minor), and a low energy one with its appearance (category, subcategory):
+/// Bluetooth's assigned numbers.
+pub fn kind_of(class: Option<(u32, u32)>, appearance: Option<(u32, u32)>) -> Kind {
+    let classic = class.map_or(Kind::Other, |(major, minor)| match (major, minor) {
+        (1, _) => Kind::Computer,
+        (2, _) => Kind::Phone,
+        (4, 5) => Kind::Speaker,
+        (4, _) => Kind::Headset,
+        (5, m) if m & 0x10 != 0 => Kind::Keyboard,
+        (5, m) if m & 0x20 != 0 => Kind::Mouse,
+        (5, 1 | 2) => Kind::Gamepad,
+        (7, 1) => Kind::Watch,
+        _ => Kind::Other,
+    });
+    if classic != Kind::Other {
+        return classic;
+    }
+    appearance.map_or(Kind::Other, |a| match a {
+        (1, _) => Kind::Phone,
+        (2, _) => Kind::Computer,
+        (3, _) => Kind::Watch,
+        (15, 1) => Kind::Keyboard,
+        (15, 2) => Kind::Mouse,
+        (15, 3 | 4) => Kind::Gamepad,
+        (33, _) => Kind::Speaker,
+        (37, _) => Kind::Headset,
+        _ => Kind::Other,
+    })
+}
+
 /// One paired device.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Device {
@@ -39,6 +84,7 @@ pub struct Device {
     /// Its stereo side can be used now (what Windows calls "music"), and its microphone ("voice"): `btaudio::sound_links`.
     pub music: bool,
     pub voice: bool,
+    pub kind: Kind,
 }
 
 /// The devices with what is known of each by its address: the battery it reports, whether it has sound, and of that sound whether
@@ -324,12 +370,16 @@ fn read_radio(radio: &Radio) -> BluetoothSnapshot {
     if power != Power::On {
         return BluetoothSnapshot { available: true, power, version, ..Default::default() };
     }
-    let (connected, mut addresses) = found(selectors());
-    let (paired, more) = found(paired_selectors());
+    let (connected, mut addresses, _) = found(selectors());
+    let (paired, more, kinds) = found(paired_selectors());
     addresses.extend(more);
     // (one walk over the sound endpoints, which opens nothing on their drivers: this is read again every few seconds)
     let sounds = super::btaudio::sounds();
-    let devices = paired_only(with_details(devices_of(paired, &connected), &addresses, &super::btaudio::battery_levels(), &super::btaudio::audio_of(&sounds), &super::btaudio::sound_links(&sounds)));
+    let mut devices = paired_only(with_details(devices_of(paired, &connected), &addresses, &super::btaudio::battery_levels(), &super::btaudio::audio_of(&sounds), &super::btaudio::sound_links(&sounds)));
+    for d in &mut devices {
+        // (a device listed twice tells its kind on one side only)
+        d.kind = kinds.iter().filter(|(a, _)| d.address.as_ref() == Some(a)).map(|(_, k)| *k).find(|k| *k != Kind::Other).unwrap_or_default();
+    }
     // (the names the tile tells are the rows' own: a device listed twice is told once, by the name its row has)
     let connected = devices.iter().filter(|d| d.connected).map(|d| d.name.clone()).collect();
     BluetoothSnapshot { available: true, power, connected, devices, version }
@@ -358,11 +408,12 @@ fn selectors() -> Vec<windows::core::HSTRING> {
 }
 
 /// The devices the selectors find: their names, each once, in the order Windows gave them; and (name, address) for every one
-/// whose id carries an address.
-fn found(selectors: Vec<windows::core::HSTRING>) -> (Vec<String>, Vec<(String, String)>) {
-    let (mut names, mut addresses): (Vec<String>, Vec<(String, String)>) = (Vec::new(), Vec::new());
+/// whose id carries an address, and its kind.
+fn found(selectors: Vec<windows::core::HSTRING>) -> (Vec<String>, Vec<(String, String)>, Vec<(String, Kind)>) {
+    let (mut names, mut addresses, mut kinds): (Vec<String>, Vec<(String, String)>, Vec<(String, Kind)>) = (Vec::new(), Vec::new(), Vec::new());
+    let more: windows::core::Result<windows_collections::IIterable<windows::core::HSTRING>> = Ok(KIND_PROPS.iter().map(|p| windows::core::HSTRING::from(*p)).collect::<Vec<_>>().into());
     for sel in selectors {
-        let Some(found) = DeviceInformation::FindAllAsyncAqsFilter(&sel).ok().and_then(|op| op.join().ok()) else { continue };
+        let Some(found) = more.as_ref().ok().and_then(|more| DeviceInformation::FindAllAsyncAqsFilterAndAdditionalProperties(&sel, more).ok()).and_then(|op| op.join().ok()) else { continue };
         for d in found {
             if let Ok(n) = d.Name() {
                 let n = n.to_string();
@@ -370,6 +421,7 @@ fn found(selectors: Vec<windows::core::HSTRING>) -> (Vec<String>, Vec<(String, S
                     continue;
                 }
                 if let Some(a) = d.Id().ok().and_then(|id| super::btaudio::address_of_winrt_id(&id.to_string())) {
+                    kinds.push((a.clone(), kind_in(&d)));
                     addresses.push((n.clone(), a));
                 }
                 if !names.contains(&n) {
@@ -378,7 +430,25 @@ fn found(selectors: Vec<windows::core::HSTRING>) -> (Vec<String>, Vec<(String, S
             }
         }
     }
-    (names, addresses)
+    (names, addresses, kinds)
+}
+
+const KIND_PROPS: [&str; 4] = [
+    "System.Devices.Aep.Bluetooth.Cod.Major",
+    "System.Devices.Aep.Bluetooth.Cod.Minor",
+    "System.Devices.Aep.Bluetooth.Le.Appearance.Category",
+    "System.Devices.Aep.Bluetooth.Le.Appearance.Subcategory",
+];
+
+fn kind_in(d: &DeviceInformation) -> Kind {
+    use windows::Foundation::IPropertyValue;
+    use windows::core::{HSTRING, Interface as _};
+    let number = |name: &str| {
+        let v = d.Properties().ok()?.Lookup(&HSTRING::from(name)).ok()?.cast::<IPropertyValue>().ok()?;
+        v.GetUInt32().or_else(|_| v.GetUInt16().map(u32::from)).or_else(|_| v.GetUInt8().map(u32::from)).ok()
+    };
+    let [major, minor, category, sub] = KIND_PROPS.map(number);
+    kind_of(major.map(|m| (m, minor.unwrap_or(0))), category.map(|c| (c, sub.unwrap_or(0))))
 }
 
 /// The handlers that make the thread read again, and what is needed to take them off.
@@ -461,6 +531,17 @@ fn poke(wake: &Sender<Msg>) -> impl Fn() + Send + 'static {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_tells_what_it_is_by_its_class_or_its_appearance() {
+        assert_eq!(kind_of(Some((2, 3)), None), Kind::Phone);
+        assert_eq!(kind_of(Some((4, 6)), None), Kind::Headset);
+        assert_eq!(kind_of(Some((5, 0x10)), None), Kind::Keyboard);
+        assert_eq!(kind_of(Some((5, 0x20)), None), Kind::Mouse);
+        assert_eq!(kind_of(None, Some((15, 2))), Kind::Mouse);
+        assert_eq!(kind_of(Some((31, 0)), Some((15, 1))), Kind::Keyboard, "a class that says nothing");
+        assert_eq!(kind_of(None, None), Kind::Other);
+    }
 
     #[test]
     fn a_device_gets_its_battery_and_its_sound_by_its_address() {

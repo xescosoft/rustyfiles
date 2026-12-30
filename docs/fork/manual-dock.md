@@ -248,11 +248,22 @@ els vostres ajustos:
 - **Estil original**: l'aspecte i la distribució de rustyfiles, amb els vostres ajustos. És el que hi ha en una instal·lació nova.
 - **Estil Xescosoft**: l'original amb les nostres millores. Progrés en finestra a part, preguntes més clares, botó d'Inici blanc i panells del
   Dock amb les vores arrodonides.
-- **Estil W11**: la finestra, amb les icones de Windows també a Xarxa. La pregunta de «ja hi ha un fitxer amb aquest nom», les icones ocultes i el
-  centre de control es veuen com els de Windows 11.
+- **Estil W11**: la finestra, amb les icones de Windows també a Xarxa. La pregunta de «ja hi ha un fitxer amb aquest nom» i el centre de control
+  es veuen com els de Windows 11, amb les llistes de Wi-Fi i de Bluetooth.
 - **Estil Familiar**: els mateixos colors i mides, amb les icones pròpies del programa.
 
-Només n'hi ha un d'actiu. Si ja teníeu l'Estil W11 d'una versió anterior, desactiveu-lo i torneu-lo a activar per tenir-ne les novetats.
+Amb l'Estil W11:
+
+- El centre de control ensenya sis botons. Per veure'n més, gireu la roda del ratolí a sobre o premeu els punts de la dreta. **Edita el tauler** i la
+  captura de pantalla són a l'última pàgina.
+- El clic dret a la barra buida o a un símbol obre el menú curt de Windows. Amb **Maj + clic dret** surt el menú complet del Dock.
+
+Amb tots els estils, les icones ocultes surten centrades sobre la fletxa, cinc per fila, i la fletxa gira.
+
+**Inici i Cerca junts amb les aplicacions** els posa a la mateixa fila que les aplicacions i amb la mateixa animació. Es mouen amb elles, al centre
+o a l'esquerra. Funciona amb tots els estils. És a **Aspecte del Dock** i al botó de dalt a l'esquerra. Desactivat, queden separats.
+
+Només hi ha un estil actiu alhora. Si ja teníeu l'Estil W11 d'una versió anterior, desactiveu-lo i torneu-lo a activar per tenir-ne les novetats.
 
 També són a **Aparença** (els estils), a **Aspecte del Dock** (el Dock) i a sota d'**Activa permanentment** (tots).
 

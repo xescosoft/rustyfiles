@@ -13,10 +13,20 @@ const COLUMN_GAP: f32 = 12.;
 /// How far the grid and the sliders stand in from the panel's own padding.
 pub(super) const INSET: f32 = 12.;
 const THUMB: f32 = 20.;
+/// The button at the end of the sound's line.
+const DEVICES_W: f32 = 36.;
+pub(super) const PAGE_HEAD: f32 = 48.;
+const PAGE_FOOT: f32 = 48.;
 
 /// Whether the panel is drawn like this: with the W11 style, from the edition that brought it.
 pub(super) fn on(cx: &App) -> bool {
     cx.try_global::<crate::settings::Settings>().is_some_and(crate::fork_run::windows_parts)
+}
+
+const PER_PAGE: usize = cc_model::GRID_COLS * cc_model::GRID_ROWS;
+
+fn pages(cells: usize) -> usize {
+    cells.div_ceil(PER_PAGE).max(1)
 }
 
 /// What a button of the grid does. A press on a split one's right half opens its list.
@@ -26,6 +36,10 @@ enum Press {
     Wired,
     List(Detail),
     Quick(Quick),
+    /// The panel's own, which Windows' foot has no room for: a picture of the screen, what the panel shows, and Windows' panel.
+    Snip,
+    Edit,
+    Windows,
 }
 
 struct Cell {
@@ -88,7 +102,11 @@ impl CcView {
                 Tile::Bluetooth => {
                     let b = self.bt_now().unwrap_or_default();
                     let text = cc_model::bluetooth_text(&b, words);
-                    let name = (text.active && !b.connected.is_empty()).then(|| text.subtitle.clone());
+                    let name = (text.active && !b.connected.is_empty()).then(|| match b.connected.len() {
+                        1 => text.subtitle.clone(),
+                        // (Windows counts them)
+                        n => format!("{} ({n})", t!("Bağlı")),
+                    });
                     ("w11-bluetooth", cc_model::bluetooth_icon(&b), text, name, Press::Radio(RadioKind::Bluetooth))
                 }
                 Tile::Network => match self.wired_card() {
@@ -108,12 +126,21 @@ impl CcView {
         for q in self.quick_now(cx) {
             cells.push(Cell { id: ("w11-quick", q as usize), icon: q.icon(&state), name: q.name(words).into(), tip: q.tip(&state, words).into(), lit: q.lit(&state), press: Press::Quick(q), list: None });
         }
+        cells.push(Cell { id: ("w11-snip", 0), icon: L::Scissors, name: t!("Ekran alıntısı").into(), tip: t!("Ekran alıntısı").into(), lit: false, press: Press::Snip, list: None });
+        cells.push(Cell { id: ("w11-edit", 0), icon: L::SlidersHorizontal, name: t!("Paneli düzenle").into(), tip: t!("Paneli düzenle").into(), lit: false, press: Press::Edit, list: None });
+        if self.w11_windows(cx) {
+            cells.push(Cell { id: ("w11-windows", 0), icon: L::PanelRight, name: t!("Windows hızlı ayarları").into(), tip: t!("Windows hızlı ayarları").into(), lit: false, press: Press::Windows, list: None });
+        }
         cells
+    }
+
+    fn w11_windows(&self, cx: &App) -> bool {
+        self.windows_shell && cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_cc_windows_button)
     }
 
     /// How many buttons the grid has now: the layout's rows follow.
     pub(super) fn w11_count(&self, cx: &App) -> usize {
-        self.tiles_now(cx).iter().filter(|t| **t != Tile::Battery).count() + self.quick_now(cx).len()
+        self.tiles_now(cx).iter().filter(|t| **t != Tile::Battery).count() + self.quick_now(cx).len() + 2 + usize::from(self.w11_windows(cx))
     }
 
     fn w11_press(&mut self, press: Press, cx: &mut Context<Self>) {
@@ -122,6 +149,9 @@ impl CcView {
             Press::Wired => self.press_wired(cx),
             Press::List(d) => self.toggle_detail(d, cx),
             Press::Quick(q) => self.press_quick(q, cx),
+            Press::Snip => self.start_snip(cx),
+            Press::Edit => self.open_edit(cx),
+            Press::Windows => self.open_windows_panel(cx),
         }
     }
 
@@ -171,12 +201,17 @@ impl CcView {
                     .child(main)
                     .children(list.map(|list| h_flex().flex_1().h_full().child(div().w(px(1.)).h_full().bg(color.opacity(0.15))).child(list))),
             )
-            .child(div().mt(px(5.)).w_full().max_h(px(30.)).overflow_hidden().text_center().text_xs().line_height(px(15.)).line_clamp(2).text_ellipsis().child(cell.name))
+            .child(div().mt(px(8.)).w_full().max_h(px(32.)).overflow_hidden().text_center().text_xs().line_height(px(16.)).line_clamp(2).text_ellipsis().child(cell.name))
     }
 
     pub(super) fn w11_grid(&self, look: &super::Look, words: Words, cx: &mut Context<Self>) -> AnyElement {
-        let mut cells = self.w11_cells(words, cx).into_iter().peekable();
-        let mut grid = v_flex().flex_shrink_0().px(px(INSET)).pt(px(cc_model::GRID_TOP));
+        let cells = self.w11_cells(words, cx);
+        let pages = pages(cells.len());
+        let page = self.grid_page.min(pages - 1);
+        let mut cells = cells.into_iter().skip(page * PER_PAGE).take(PER_PAGE).peekable();
+        // (every page as high as the first)
+        let rows = if pages > 1 { cc_model::GRID_ROWS } else { cells.len().div_ceil(cc_model::GRID_COLS) };
+        let mut grid = v_flex().relative().flex_shrink_0().h(px(cc_model::section_height(&Section::Grid(rows)))).px(px(INSET)).pt(px(cc_model::GRID_TOP));
         while cells.peek().is_some() {
             let mut row = h_flex().gap(px(COLUMN_GAP));
             for _ in 0..cc_model::GRID_COLS {
@@ -187,7 +222,70 @@ impl CcView {
             }
             grid = grid.child(row);
         }
+        grid = grid.child(div().absolute().left(px(-cc_model::PAD)).right(px(-cc_model::PAD)).bottom(px(7.)).h(px(1.)).bg(look.theme.divider));
+        if pages > 1 {
+            grid = grid.child(self.w11_dots(page, pages, look, cx)).on_scroll_wheel(cx.listener(|this, ev: &ScrollWheelEvent, _, cx| {
+                let y = f32::from(ev.delta.pixel_delta(px(20.)).y);
+                if y.abs() >= 1. {
+                    this.w11_turn(if y < 0. { 1 } else { -1 }, cx);
+                }
+                cx.stop_propagation();
+            }));
+        }
         grid.into_any_element()
+    }
+
+    fn w11_turn(&mut self, by: isize, cx: &mut Context<Self>) {
+        let last = pages(self.w11_count(cx)) - 1;
+        let to = self.grid_page.min(last).saturating_add_signed(by).min(last);
+        if to != self.grid_page {
+            self.grid_page = to;
+            cx.notify();
+        }
+    }
+
+    /// The pages at the grid's right edge: a dot each, the one that is seen bigger, and an arrow to where there is more.
+    fn w11_dots(&self, page: usize, pages: usize, look: &super::Look, cx: &mut Context<Self>) -> AnyElement {
+        let (color, ring) = (look.pal.text_secondary().hsla(), look.accent);
+        let arrow = |id: &'static str, icon: L, by: isize, there: bool, cx: &mut Context<Self>| {
+            let slot = div().id(id).w(px(14.)).h(px(12.)).flex().items_center().justify_center();
+            if !there {
+                return slot;
+            }
+            let stop = self.stop(id, 0, cx);
+            slot.rounded(px(3.))
+                .border_1()
+                .border_color(transparent_black())
+                .cursor_pointer()
+                .track_focus(&stop)
+                .focus_visible(move |s| s.border_color(ring))
+                .on_click(cx.listener(move |this, _, _, cx| this.w11_turn(by, cx)))
+                .child(w11_side::panel_symbol(icon, 8., color))
+        };
+        v_flex()
+            .absolute()
+            .right(px(-9.))
+            .top_0()
+            .bottom_0()
+            .items_center()
+            .justify_center()
+            .child(arrow("w11-page-up", L::ChevronUp, -1, page > 0, cx))
+            .children((0..pages).map(|p| {
+                div()
+                    .id(("w11-page", p))
+                    .size(px(14.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.grid_page = p;
+                        cx.notify();
+                    }))
+                    .child(div().size(px(if p == page { 6. } else { 4. })).rounded_full().bg(color))
+            }))
+            .child(arrow("w11-page-down", L::ChevronDown, 1, page + 1 < pages, cx))
+            .into_any_element()
     }
 
     /// The arrow back to the panel, before a list's name.
@@ -230,12 +328,37 @@ impl CcView {
                 audio::set_input_muted(want);
             }));
         let level = audio::volume_to_slider(self.mic_drag.unwrap_or(mic.volume));
-        let width = cc_model::WIDTH - 2. * (cc_model::PAD + cc_model::DETAIL_PAD + INSET) - cc_model::HEAD - cc_model::ROW_GAP;
+        let width = cc_model::WIDTH - 2. * (5. + 8.) - cc_model::HEAD - cc_model::ROW_GAP;
         Some(h_flex().h(px(40.)).flex_shrink_0().px(px(8.)).gap(px(cc_model::ROW_GAP)).items_center().child(mute).child(self.slider_of(SL_MIC, level, width, look, cx)).into_any_element())
     }
 
-    /// The foot, to the panel's edges: the battery at the left, the panel's own buttons at the right.
-    pub(super) fn w11_foot(&self, buttons: Div, look: &super::Look, words: Words, cx: &mut Context<Self>) -> AnyElement {
+    /// The way to the sound's devices: the mixer's picture and an arrow, as one button.
+    pub(super) fn w11_devices(&self, detail: Detail, tip: &'static str, look: &super::Look, cx: &mut Context<Self>) -> AnyElement {
+        let (text, hover, ring, stop) = (look.pal.text().hsla(), look.pal.hover_fill().hsla(), look.accent, self.stop("cc-devices", 0, cx));
+        h_flex()
+            .id("cc-devices")
+            .w(px(DEVICES_W))
+            .h(px(32.))
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .gap(px(4.))
+            .rounded(px(4.))
+            .border_1()
+            .border_color(transparent_black())
+            .cursor_pointer()
+            .track_focus(&stop)
+            .focus_visible(move |s| s.border_color(ring))
+            .hover(move |s| s.bg(hover))
+            .tooltip(move |_, cx| rf_ui::tooltip::text(tip, cx))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_detail(detail, cx)))
+            .child(div().text_color(text).child(crate::icons::windows_theme_glyph(mixer_glyph(), px(16.))))
+            .child(w11_side::panel_symbol(L::ChevronRight, 10., text))
+            .into_any_element()
+    }
+
+    /// The foot, to the panel's edges: the battery at the left, the way to Settings at the right.
+    pub(super) fn w11_foot(&self, look: &super::Look, words: Words, cx: &mut Context<Self>) -> AnyElement {
         let battery = self.battery.filter(|_| self.tiles_now(cx).contains(&Tile::Battery)).map(|b| {
             let text = cc_model::battery_text(&b, words).subtitle;
             let level = b.percent.map_or_else(|| text.clone(), words.pct);
@@ -245,7 +368,7 @@ impl CcView {
                 .id("w11-battery")
                 .h(px(32.))
                 .px(px(8.))
-                .gap(px(8.))
+                .gap(px(5.))
                 .items_center()
                 .rounded(px(4.))
                 .border_1()
@@ -256,22 +379,271 @@ impl CcView {
                 .hover(move |s| s.bg(hover))
                 .tooltip(move |_, cx| rf_ui::tooltip::text(tip.clone(), cx))
                 .on_click(cx.listener(|this, _, _, cx| this.open_settings("ms-settings:powersleep", cx)))
-                .child(Icon::new(cc_model::battery_icon(&b)).size(px(18.)).text_color(look.pal.text().hsla()))
+                .child(crate::dock::w11_battery::symbol(&b, look.pal.text().hsla(), 1.))
                 .child(div().text_xs().child(level))
         });
-        h_flex()
+        let stop = self.stop("cc-gear", 0, cx);
+        let gear = self
+            .round_button("cc-gear", L::Settings, 32., false, look, (Some(&stop), Some(t!("Ayarlar"))))
+            .on_click(cx.listener(|this, _, _, cx| this.open_settings("ms-settings:", cx)));
+        self.foot(look)
             .h(px(cc_model::BOTTOM_H + cc_model::PAD))
             .mx(px(-cc_model::PAD))
             .mb(px(-cc_model::PAD))
-            .px(px(cc_model::PAD))
+            .children(battery)
+            .child(div().flex_1())
+            .child(gear)
+            .into_any_element()
+    }
+
+    fn foot(&self, look: &super::Look) -> Div {
+        h_flex()
+            .px(px(cc_model::PAD + 4.))
             .flex_shrink_0()
             .items_center()
             .border_t_1()
             .border_color(look.theme.divider)
             .bg(hsla(0., 0., 0., if look.theme.dark { 0.16 } else { 0.04 }))
-            .children(battery)
-            .child(div().flex_1())
-            .child(buttons)
+    }
+
+    /// A list as a page of its own over the whole panel: its head, its rows, and a foot with the way to Windows' own page.
+    pub(super) fn w11_page(&self, kind: Detail, height: f32, panel_width: f32, look: &super::Look, words: Words, cx: &mut Context<Self>) -> AnyElement {
+        let (head, rows) = match kind {
+            Detail::Outputs => self.detail_outputs(look, cx),
+            Detail::Inputs => self.detail_inputs(look, cx),
+            Detail::Mixer => self.detail_mixer(panel_width, look, cx),
+            Detail::Wifi => self.detail_wifi(look, cx),
+            Detail::Bluetooth => self.detail_bluetooth(look, words, cx),
+            Detail::Network => self.detail_network(look, words, cx),
+        };
+        let t = texts();
+        let (more, uri) = match kind {
+            Detail::Wifi => (t.wifi, "ms-settings:network-wifi"),
+            Detail::Bluetooth => (t.bluetooth, "ms-settings:bluetooth"),
+            Detail::Network => (t.network, "ms-settings:network"),
+            Detail::Outputs | Detail::Inputs => (t.sound, "ms-settings:sound"),
+            Detail::Mixer => (t.sound, "ms-settings:apps-volume"),
+        };
+        let (stop, ring, hover) = (self.stop("w11-more", 0, cx), look.accent, look.pal.hover_fill().hsla());
+        let link = div()
+            .id("w11-more")
+            .px(px(4.))
+            .py(px(6.))
+            .rounded(px(4.))
+            .border_1()
+            .border_color(transparent_black())
+            .cursor_pointer()
+            .text_xs()
+            .track_focus(&stop)
+            .focus_visible(move |s| s.border_color(ring))
+            .hover(move |s| s.bg(hover))
+            .on_click(cx.listener(move |this, _, _, cx| this.open_settings(uri, cx)))
+            .child(more);
+        let scan = (kind == Detail::Wifi).then(|| {
+            let stop = self.stop("cc-wifi-rescan", 0, cx);
+            self.round_button("cc-wifi-rescan", L::RotateCw, 32., false, look, (Some(&stop), Some(t!("Ağları yeniden ara")))).on_click(cx.listener(|this, _, _, cx| {
+                if let Some(live) = &this.live {
+                    live.wifi.scan();
+                }
+                cx.notify();
+            }))
+        });
+        v_flex()
+            .h(px(height))
+            .overflow_hidden()
+            .child(head)
+            .child(v_flex().id(("cc-detail", kind as usize)).flex_1().min_h_0().px(px(5.)).overflow_y_scroll().children(rows))
+            .child(self.foot(look).h(px(PAGE_FOOT)).child(link).child(div().flex_1()).children(scan))
             .into_any_element()
+    }
+
+    /// Windows 11's switch: a dark knob on the accent colour, and only its outline while it is off.
+    pub(super) fn w11_switch(&self, kind: RadioKind, power: RadioPower, look: &super::Look, cx: &mut Context<Self>) -> AnyElement {
+        let (on, disabled) = (power == RadioPower::On, power == RadioPower::Disabled);
+        let (secondary, ring) = (look.pal.text_secondary().hsla(), look.pal.text().hsla());
+        let stop = self.stop("w11-switch", kind as usize, cx);
+        let track = h_flex()
+            .id(("w11-switch", kind as usize))
+            .w(px(40.))
+            .h(px(20.))
+            .flex_shrink_0()
+            .items_center()
+            .px(px(3.))
+            .rounded_full()
+            .border_1()
+            .map(|d| if on { d.justify_end().bg(look.accent).border_color(look.accent) } else { d.border_color(secondary) })
+            .child(div().size(px(12.)).rounded_full().bg(if on { look.on_accent } else { secondary }));
+        if disabled {
+            return track.opacity(0.5).into_any_element();
+        }
+        track
+            .cursor_pointer()
+            .track_focus(&stop)
+            .focus_visible(move |s| s.border_color(ring))
+            .on_click(cx.listener(move |this, _, _, cx| this.press_radio(kind, cx)))
+            .into_any_element()
+    }
+
+    /// A row of a page: a big picture, a name with its state under it, and what stands at the right.
+    #[allow(clippy::too_many_arguments)]
+    fn w11_row(&self, id: (&'static str, usize), height: f32, picture: AnyElement, name: String, state: Option<String>, right: Option<AnyElement>, look: &super::Look, click: Option<RowClick>, cx: &mut Context<Self>) -> AnyElement {
+        let (hover, pressed, ring, secondary) = (look.pal.hover_fill().hsla(), look.pal.pressed_fill().hsla(), look.accent, look.pal.text_secondary().hsla());
+        let row = h_flex()
+            .id(id)
+            .h(px(height))
+            .flex_shrink_0()
+            .px(px(12.))
+            .gap(px(12.))
+            .items_center()
+            .rounded(px(4.))
+            .border_1()
+            .border_color(transparent_black())
+            .child(div().w(px(26.)).flex_shrink_0().flex().justify_center().child(picture))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().line_height(px(19.)).truncate().child(name))
+                    .children(state.map(|s| div().text_xs().line_height(px(16.)).text_color(secondary).truncate().child(s))),
+            )
+            .children(right);
+        let Some(click) = click else { return row.into_any_element() };
+        let stop = self.stop(id.0, id.1, cx);
+        row.cursor_pointer()
+            .track_focus(&stop)
+            .focus_visible(move |s| s.border_color(ring))
+            .hover(move |s| s.bg(hover))
+            .active(move |s| s.bg(pressed))
+            .on_click(cx.listener(move |this, _, window, cx| click(this, window, cx)))
+            .into_any_element()
+    }
+
+    /// A network: its strength over the full signal, faint, with a lock on it when it wants a password.
+    pub(super) fn w11_network(&self, i: usize, n: &rf_win::sysstatus::wifi::Network, note: Option<&'static str>, look: &super::Look, click: RowClick, cx: &mut Context<Self>) -> AnyElement {
+        let text = look.pal.text().hsla();
+        let picture = div()
+            .relative()
+            .size(px(26.))
+            .child(div().absolute().inset_0().opacity(0.3).child(w11_side::panel_symbol(L::Wifi, 24., text)))
+            .child(div().absolute().inset_0().child(w11_side::panel_symbol(cc_model::signal_icon(n.bars), 24., text)))
+            .when(n.secured, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .right(px(-1.))
+                        .bottom(px(-1.))
+                        .size(px(13.))
+                        .rounded(px(3.))
+                        .bg(look.theme.card_bg)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_color(text)
+                        .child(crate::icons::windows_theme_glyph("\u{E72E}", px(11.))),
+                )
+            });
+        self.w11_row(("cc-wifi-net", i), 57., picture.into_any_element(), n.ssid.clone(), note.map(str::to_string), None, look, Some(click), cx)
+    }
+
+    pub(super) fn w11_devices_title(&self) -> AnyElement {
+        div().h(px(36.)).flex_shrink_0().px(px(12.)).flex().items_center().text_sm().font_weight(FontWeight::SEMIBOLD).child(texts().devices).into_any_element()
+    }
+
+    /// A paired device: what it is, whether it is connected, and the battery of one that tells it.
+    pub(super) fn w11_device(&self, i: usize, d: &rf_win::sysstatus::bluetooth::Device, state: Option<&'static str>, look: &super::Look, click: Option<RowClick>, cx: &mut Context<Self>) -> AnyElement {
+        use rf_win::sysstatus::power::BatterySnapshot;
+        let text = look.pal.text().hsla();
+        let picture = div().text_color(text).child(crate::icons::windows_theme_glyph(device_glyph(d.kind, d.audio), px(18.))).into_any_element();
+        let battery = d.battery.filter(|_| d.connected).map(|level| {
+            let b = BatterySnapshot { present: true, percent: Some(level), ..Default::default() };
+            h_flex()
+                .gap(px(4.))
+                .items_center()
+                .flex_shrink_0()
+                .child(div().text_xs().child((Words::current().pct)(level)))
+                .child(crate::dock::w11_battery::symbol(&b, text, 0.85))
+                .into_any_element()
+        });
+        self.w11_row(("cc-bt-device", i), 60., picture, d.name.clone(), Some(state.unwrap_or(texts().away).to_string()), battery, look, click, cx)
+    }
+}
+
+/// The picture of a kind of device in the icon font of the user's own Windows.
+fn device_glyph(kind: rf_win::sysstatus::bluetooth::Kind, audio: bool) -> &'static str {
+    use rf_win::sysstatus::bluetooth::Kind;
+    match kind {
+        Kind::Mouse => "\u{E962}",
+        Kind::Keyboard => "\u{E92E}",
+        Kind::Phone => "\u{E8EA}",
+        Kind::Computer => "\u{E7F8}",
+        Kind::Speaker => "\u{E7F5}",
+        Kind::Gamepad => "\u{E7FC}",
+        Kind::Watch => "\u{E702}",
+        Kind::Headset => "\u{E95B}",
+        Kind::Other if audio => "\u{E95B}",
+        Kind::Other => "\u{E702}",
+    }
+}
+
+/// Windows 11's mixer with its speaker; Windows 10's font has only the bars.
+fn mixer_glyph() -> &'static str {
+    if rf_win::osver::build() >= 22000 { "\u{F4C3}" } else { "\u{E9E9}" }
+}
+
+/// The room of an item of the sound's line and of its slider, `inner` being the line's: up to the way to the devices.
+pub(super) fn line_widths(inner: f32) -> (f32, f32) {
+    let open = (inner - DEVICES_W - cc_model::ROW_GAP).max(0.);
+    (open, (open - cc_model::HEAD - cc_model::ROW_GAP).max(0.))
+}
+
+struct Texts {
+    wifi: &'static str,
+    bluetooth: &'static str,
+    network: &'static str,
+    sound: &'static str,
+    devices: &'static str,
+    away: &'static str,
+}
+
+/// (the languages of our users, as `fork_run`'s: the original's table is its author's)
+fn texts() -> &'static Texts {
+    const CA: Texts = Texts {
+        wifi: "Més opcions de configuració de Wi-Fi",
+        bluetooth: "Més opcions de configuració de Bluetooth",
+        network: "Més opcions de configuració de xarxa",
+        sound: "Més opcions de configuració de so",
+        devices: "Els vostres dispositius",
+        away: "No connectat",
+    };
+    const ES: Texts = Texts {
+        wifi: "Más opciones de configuración de Wi-Fi",
+        bluetooth: "Más opciones de configuración de Bluetooth",
+        network: "Más opciones de configuración de red",
+        sound: "Más opciones de configuración de sonido",
+        devices: "Sus dispositivos",
+        away: "No conectado",
+    };
+    const EN: Texts = Texts {
+        wifi: "More Wi-Fi settings",
+        bluetooth: "More Bluetooth settings",
+        network: "More network settings",
+        sound: "More sound settings",
+        devices: "Your devices",
+        away: "Not connected",
+    };
+    match crate::i18n::active().code() {
+        "ca" => &CA,
+        "es-ES" | "es-419" => &ES,
+        _ => &EN,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pages;
+
+    #[test]
+    fn six_buttons_to_a_page_and_one_page_at_least() {
+        assert_eq!([0, 6, 7, 12, 13].map(pages), [1, 1, 2, 2, 3]);
     }
 }

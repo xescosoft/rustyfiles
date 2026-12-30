@@ -40,6 +40,7 @@ pub(super) fn symbol(icon: L, size: f32, pal: Palette, k: f32) -> AnyElement {
 pub(super) fn panel_symbol(icon: L, size: f32, color: Hsla) -> AnyElement {
     let own = glyph(icon).or_else(|| {
         Some(match icon {
+            L::Activity => "\u{E9D9}",
             L::Bluetooth | L::BluetoothConnected => "\u{E702}",
             L::Moon => "\u{E708}",
             L::Plane => "\u{E709}",
@@ -50,6 +51,7 @@ pub(super) fn panel_symbol(icon: L, size: f32, color: Hsla) -> AnyElement {
             L::SlidersHorizontal => "\u{E70F}",
             L::Projector => "\u{EBC6}",
             L::ArrowLeft => "\u{E72B}",
+            L::RotateCw => "\u{E72C}",
             L::ChevronRight => "\u{E76C}",
             L::ChevronUp => "\u{E70E}",
             L::ChevronDown => "\u{E70D}",

@@ -118,6 +118,8 @@ pub enum Row {
     /// How much the icons grow under the pointer: the one chosen is ticked.
     Magnify(DockMagnify),
     DockSettings,
+    /// This fork: Windows' page of its troubleshooters, in the sound's menu.
+    SoundHelp,
     /// rustyfiles ends: the main app, the dock, DirectLook (issue 410). Only while Explorer runs: without it the dock is the taskbar.
     Quit,
     Page(Page),
@@ -245,6 +247,33 @@ pub fn items(spot: Spot, right: bool, home: bool, offered: &[Status], tray: bool
     v.push(Item::Separator);
     v.push(Item::Row(Row::DockSettings));
     v
+}
+
+/// This fork, with the W11 style: the menu as Windows 11's taskbar has it, short. The empty bar has Task Manager and the settings, a symbol
+/// the pages it belongs to, the sound also its troubleshooter. With Shift held the whole menu comes ([`items`]). Pure.
+pub fn windows_items(spot: Spot, full: Vec<Item>) -> Vec<Item> {
+    let rows: &[Row] = match spot {
+        Spot::Glass => &[Row::TaskManager, Row::DockSettings],
+        Spot::Status(Status::Volume) => &[Row::SoundHelp, Row::Page(Page::VolumeMixer), Row::Page(Page::Sound)],
+        Spot::Status(s) => return page_of(s).map_or(full, |p| vec![Item::Row(Row::Page(p))]),
+        Spot::Clock => &[Row::Page(Page::DateTime), Row::Page(Page::Notifications)],
+        Spot::Bell => &[Row::Page(Page::Notifications)],
+        Spot::RecycleBin | Spot::Downloads | Spot::TaskManager => return full,
+    };
+    let mut v: Vec<Item> = rows.iter().copied().map(Item::Row).collect();
+    if matches!(spot, Spot::Glass | Spot::Status(_)) {
+        // (Windows has a line under the first)
+        v.insert(1, Item::Separator);
+    }
+    v
+}
+
+fn sound_help() -> &'static str {
+    match crate::i18n::active().code() {
+        "ca" => "Soluciona problemes de so",
+        "es-ES" | "es-419" => "Solucionar problemas de sonido",
+        _ => "Troubleshoot sound problems",
+    }
 }
 
 /// The menu's height, logical px.
@@ -468,7 +497,11 @@ fn open_now(req: MenuRequest, cx: &mut App) {
         p.serial
     };
     let mut items = items(req.spot, req.kind == host::Kind::Right, req.mon.is_home(), &req.offered, req.tray);
-    if req.spot == Spot::Glass && rf_win::engine_guard::shell_present() {
+    let short = windows_menu(cx) && !crate::fork_run::shift_held();
+    if short {
+        items = windows_items(req.spot, items);
+    }
+    if req.spot == Spot::Glass && !short && rf_win::engine_guard::shell_present() {
         items.push(Item::Row(Row::Quit));
     }
     if let Some(ime) = &req.ime {
@@ -525,6 +558,10 @@ fn open_now(req: MenuRequest, cx: &mut App) {
         }
     });
     host_g(cx).watcher = Some(watcher);
+}
+
+fn windows_menu(cx: &App) -> bool {
+    cx.try_global::<crate::settings::Settings>().is_some_and(crate::fork_run::windows_parts)
 }
 
 /// One look of the open menu at the foreground and the mouse. False when this watch is over.
@@ -740,6 +777,7 @@ impl MenuView {
                 super::actions::run_rustyfiles(vec!["--settings=dock/dock".to_string()]);
             }
             Row::Page(p) => super::panel_parts::open_uri(p.uri()),
+            Row::SoundHelp => super::panel_parts::open_uri("ms-settings:troubleshoot"),
             Row::MoreKeyboard => super::panel_parts::open_uri(Page::Language.uri()),
             Row::OpenBin => {
                 rf_win::look::win::allow_any_foreground();
@@ -900,6 +938,7 @@ fn label(row: Row) -> (Option<L>, String, Option<&'static str>) {
         Row::Page(Page::Security) => (Some(L::ShieldCheck), t!("Windows Güvenliği'ni aç").to_string(), None),
         Row::Page(Page::DateTime) => (Some(L::Clock), t!("Tarih ve saat ayarları").to_string(), None),
         Row::Page(Page::Notifications) => (Some(L::Bell), t!("Bildirim ayarları").to_string(), None),
+        Row::SoundHelp => (None, sound_help().to_string(), None),
         Row::Hide(_) => (Some(L::EyeOff), t!("Bu simgeyi gizle").to_string(), None),
         Row::Quit => (Some(L::LogOut), t!("Çıkış").to_string(), None),
         Row::OpenBin => (Some(L::SquareArrowOutUpRight), t!("Aç").to_string(), None),
@@ -932,6 +971,7 @@ impl Render for MenuView {
             window.request_animation_frame();
         }
         let (hover, text, secondary, line) = (pal.hover_fill().hsla(), pal.text().hsla(), pal.text_secondary().hsla(), pal.separator().hsla());
+        let windows = windows_menu(cx);
         let accent: Hsla = gpui::rgb(cx.try_global::<super::look::Env>().map_or(0x0078D4, |e| e.accent)).into();
         let mut column = v_flex().size_full().p(px(PAD)).opacity(frame.opacity).mt(px(frame.drop_px));
         for item in self.items.clone() {
@@ -1005,6 +1045,9 @@ impl Render for MenuView {
                     let lead: AnyElement = match (tick, glyph) {
                         (Some(true), _) => Icon::new(L::Check).size(icon::MD).text_color(text).into_any_element(),
                         (Some(false), _) | (None, None) => div().size(px(16.)).into_any_element(),
+                        // (Windows has the same gear before every page)
+                        (None, Some(_)) if windows && matches!(row, Row::Page(_)) => super::w11_side::panel_symbol(L::Settings, 16., text),
+                        (None, Some(g)) if windows => super::w11_side::panel_symbol(g, 16., text),
                         (None, Some(g)) => Icon::new(g).size(icon::MD).text_color(text).into_any_element(),
                     };
                     h_flex()
@@ -1058,7 +1101,7 @@ impl Render for MenuView {
             .when_some(font, |d, f| d.font_family(f))
             .bg(fill)
             .text_color(text)
-            .text_size(px(13.))
+            .text_size(px(if windows { 14. } else { 13. }))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
                 let key = ev.keystroke.key.as_str();
@@ -1074,7 +1117,7 @@ impl Render for MenuView {
 
 #[cfg(test)]
 mod tests {
-    use super::{DockMagnify, Item, PAD, Page, ROW_H, Row, SEPARATOR_H, Spot, Status, height, items, offered, step};
+    use super::{DockMagnify, Item, PAD, Page, ROW_H, Row, SEPARATOR_H, Spot, Status, height, items, offered, step, windows_items};
 
     fn rows(items: &[Item]) -> Vec<Row> {
         items.iter().filter_map(|i| if let Item::Row(r) = i { Some(*r) } else { None }).collect()
@@ -1129,6 +1172,16 @@ mod tests {
         assert!(!rows(&items(Spot::Glass, true, true, &offered, false)).contains(&Row::TrayAllIcons), "no tray strip: no tray rows");
         // the middle and the left island's empty glass: the dock's switches, none of the right island's own groups
         assert_eq!(rows(&items(Spot::Glass, false, true, &offered, true)), plain);
+    }
+
+    #[test]
+    fn windows_menus_are_short_and_a_symbol_without_a_page_keeps_its_own() {
+        let short = |spot| rows(&windows_items(spot, items(spot, true, true, &offered(true, true), true)));
+        assert_eq!(short(Spot::Glass), [Row::TaskManager, Row::DockSettings]);
+        assert_eq!(short(Spot::Status(Status::Volume)), [Row::SoundHelp, Row::Page(Page::VolumeMixer), Row::Page(Page::Sound)]);
+        assert_eq!(short(Spot::Status(Status::Battery)), [Row::Page(Page::Power)]);
+        assert_eq!(short(Spot::Status(Status::Eject)), [Row::Hide(Status::Eject), Row::DockSettings]);
+        assert!(short(Spot::RecycleBin).contains(&Row::EmptyBin));
     }
 
     #[test]
