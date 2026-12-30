@@ -369,28 +369,36 @@ fn newer_flags(c: &Conflict) -> (bool, bool) {
     }
 }
 
+/// What a big answer says, and the line under it.
+fn big_text(r: Option<&Resolve>, one: bool) -> (&'static str, &'static str) {
+    match (r, one) {
+        (Some(Resolve::Replace), true) => (t!("Dosyayı değiştir"), t!("Gelen dosya, hedeftekinin yerine geçer")),
+        (Some(Resolve::Replace), false) => (t!("Dosyaları değiştir"), t!("Gelenler, hedeftekilerin yerine geçer")),
+        (Some(Resolve::Skip), true) => (t!("Bu dosyayı atla"), t!("Hedefteki olduğu gibi kalır")),
+        (Some(Resolve::Skip), false) => (t!("Bu dosyaları atla"), t!("Hedeftekiler olduğu gibi kalır")),
+        (Some(Resolve::KeepBoth | Resolve::As(_)), true) => (t!("İkisini de tut"), t!("Gelen dosya \"(2)\" gibi yeni bir adla eklenir")),
+        (Some(Resolve::KeepBoth | Resolve::As(_)), false) => (t!("İkisini de tut"), t!("Gelenler \"(2)\" gibi yeni adlarla eklenir")),
+        (None, _) => (t!("Her dosya için seç…"), t!("Boyutları ve tarihleri karşılaştırarak")),
+    }
+}
+
+/// Replace, skip and keep both, for the question of a paste whose items are not files yet (`prompt::pick_big`).
+#[cfg(windows)]
+pub(crate) fn answers(one: bool) -> Vec<(SharedString, L, SharedString)> {
+    BIG.iter().filter(|(r, _)| r.is_some()).map(|(r, icon)| (r.as_ref(), *icon)).map(|(r, icon)| (big_text(r, one).0.into(), icon, big_text(r, one).1.into())).collect()
+}
+
 impl ConflictView {
     /// The three big answers and "choose for each".
     fn render_big(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let one = self.list.len() == 1;
-        let text = |r: Option<Resolve>| -> (&'static str, &'static str) {
-            match (r, one) {
-                (Some(Resolve::Replace), true) => (t!("Dosyayı değiştir"), t!("Gelen dosya, hedeftekinin yerine geçer")),
-                (Some(Resolve::Replace), false) => (t!("Dosyaları değiştir"), t!("Gelenler, hedeftekilerin yerine geçer")),
-                (Some(Resolve::Skip), true) => (t!("Bu dosyayı atla"), t!("Hedefteki olduğu gibi kalır")),
-                (Some(Resolve::Skip), false) => (t!("Bu dosyaları atla"), t!("Hedeftekiler olduğu gibi kalır")),
-                (Some(Resolve::KeepBoth | Resolve::As(_)), true) => (t!("İkisini de tut"), t!("Gelen dosya \"(2)\" gibi yeni bir adla eklenir")),
-                (Some(Resolve::KeepBoth | Resolve::As(_)), false) => (t!("İkisini de tut"), t!("Gelenler \"(2)\" gibi yeni adlarla eklenir")),
-                (None, _) => (t!("Her dosya için seç…"), t!("Boyutları ve tarihleri karşılaştırarak")),
-            }
-        };
         let mut col = v_flex().px_4().gap_1();
         for (ix, (r, icon)) in BIG.iter().enumerate() {
             // "choose for each" only makes sense for several
             if r.is_none() && one || ix == 0 && self.list.iter().any(cloud_folder) {
                 continue;
             }
-            let (title, desc) = text(r.clone());
+            let (title, desc) = big_text(r.as_ref(), one);
             let on = ix == self.hl;
             col = col.child(
                 h_flex()

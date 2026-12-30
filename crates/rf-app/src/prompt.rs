@@ -22,6 +22,8 @@ pub struct Button {
     pub label: SharedString,
     pub kind: Kind,
     pub run: OnButton,
+    /// Drawn as a row of the question itself, with a picture and a line that says what it does, instead of at its foot.
+    pub big: Option<(IconName, SharedString)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -33,7 +35,7 @@ pub enum Kind {
 
 impl Button {
     pub fn new(label: impl Into<SharedString>, kind: Kind, run: impl Fn(Option<String>, &mut Window, &mut App) -> Result<(), String> + 'static) -> Self {
-        Self { label: label.into(), kind, run: Rc::new(run) }
+        Self { label: label.into(), kind, run: Rc::new(run), big: None }
     }
     /// A button that just closes.
     pub fn cancel() -> Self {
@@ -271,6 +273,31 @@ fn pick_rich_inner(
     rx
 }
 
+/// A question with a few answers one under the other, as Windows 11 asks what to do with names that already exist: each with a picture
+/// and a line that says what it does; Cancel stands at the foot. The answer's place, or nothing for Cancel.
+pub fn pick_big(title: impl Into<SharedString>, message: String, answers: Vec<(SharedString, IconName, SharedString)>, window: &mut Window, cx: &mut App) -> futures::channel::oneshot::Receiver<usize> {
+    let (tx, rx) = futures::channel::oneshot::channel::<usize>();
+    let tx = Rc::new(std::cell::Cell::new(Some(tx)));
+    let mut buttons: Vec<Button> = answers
+        .into_iter()
+        .enumerate()
+        .map(|(ix, (label, icon, line))| {
+            let tx = tx.clone();
+            let mut b = Button::new(label, Kind::Normal, move |_, _, _| {
+                if let Some(tx) = tx.take() {
+                    let _ = tx.send(ix);
+                }
+                Ok(())
+            });
+            b.big = Some((icon, line));
+            b
+        })
+        .collect();
+    buttons.push(Button::cancel());
+    show_inner(title, Some(message), None, false, false, Vec::new(), Vec::new(), buttons, None, None, None, Some(0), window, cx);
+    rx
+}
+
 /// A dialog whose text box hides what is typed (passwords).
 pub fn show_secret(title: impl Into<SharedString>, message: Option<String>, placeholder: String, buttons: Vec<Button>, window: &mut Window, cx: &mut App) {
     show_inner(title, message, Some((String::new(), placeholder)), true, false, Vec::new(), Vec::new(), buttons, None, None, None, None, window, cx)
@@ -377,7 +404,7 @@ struct Parts {
 /// (the desktop's cover window, or a window that is itself always-on-top, issue 1026).
 fn show_windowed(parts: Parts, restore: Option<FocusHandle>, owner_hwnd: isize, topmost: bool, window: &mut Window, cx: &mut App) {
     let owner = window.window_handle();
-    let width = if parts.rich.is_some() { RICH_W } else { PLAIN_W };
+    let width = card_width(parts.rich.is_some(), &parts.buttons);
     let height = 220.;
     let origin = origin_in_sight(width, height, window, cx);
     let dark = Palette::for_window(window).dark;
@@ -471,6 +498,18 @@ fn focus_view(view: &Entity<DialogView>, window: &mut Window, cx: &mut App) {
 /// The dialog's width: the plain one, and the one around a big symbol.
 const PLAIN_W: f32 = 440.;
 const RICH_W: f32 = 520.;
+/// With answers one under the other (`pick_big`): as `conflict_dialog`'s.
+const BIG_W: f32 = 480.;
+
+fn card_width(rich: bool, buttons: &[Button]) -> f32 {
+    if rich {
+        RICH_W
+    } else if buttons.iter().any(|b| b.big.is_some()) {
+        BIG_W
+    } else {
+        PLAIN_W
+    }
+}
 
 fn make_view(parts: Parts, owner: Option<AnyWindowHandle>, window: &mut Window, cx: &mut App) -> Entity<DialogView> {
     let Parts { title, message, input, masked, multiline, choices, checks, buttons, rich, side, body, default } = parts;
@@ -763,7 +802,9 @@ impl Render for DialogView {
         let normal_hover = p.dialog_button_hover();
         let normal_pressed = p.dialog_button_pressed();
         let windowed = self.owner.is_some();
-        let mut buttons = h_flex().gap_2().justify_end();
+        // (a row too long for the card goes on under itself: squeezed, a long label ran over its button's edges)
+        let mut buttons = h_flex().flex_wrap().gap_2().justify_end();
+        let mut answers = v_flex().gap_1();
         for (ix, b) in self.buttons.iter().enumerate() {
             let (bg, fg) = match b.kind {
                 Kind::Primary => (p.accent, p.accent_text),
@@ -771,6 +812,40 @@ impl Render for DialogView {
                 Kind::Normal => (p.hover, p.text),
             };
             let keyed = self.keyed == Some(ix);
+            if let Some((picture, line)) = b.big.as_ref() {
+                answers = answers.child(
+                    h_flex()
+                        .id(("dlg-answer", ix))
+                        .px_3()
+                        .py_2p5()
+                        .gap_3()
+                        .items_center()
+                        .rounded(theme::RADIUS_SM)
+                        .border_1()
+                        .border_color(if keyed { p.border } else { transparent_black() })
+                        .when(keyed, |d| d.bg(p.hover))
+                        .hover(|s| s.bg(p.hover))
+                        .active(|s| s.bg(p.pressed))
+                        .cursor_pointer()
+                        .child(div().w(px(3.)).h(px(28.)).rounded_full().when(keyed, |d| d.bg(p.accent)))
+                        .child(Icon::new(*picture).size(icon::XL).text_color(if keyed { p.accent } else { p.text_secondary }))
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(b.label.clone()))
+                                .child(div().text_xs().text_color(p.text_secondary).child(line.clone())),
+                        )
+                        .on_hover(cx.listener(move |this, on: &bool, _, cx| {
+                            if *on && this.keyed != Some(ix) {
+                                this.keyed = Some(ix);
+                                cx.notify();
+                            }
+                        }))
+                        .on_click(cx.listener(move |this, _, window, cx| this.press(ix, window, cx))),
+                );
+                continue;
+            }
             // (the default button's place, for "Snap To")
             let probe = (self.snap_ix == Some(ix)).then(|| {
                 let at = self.snap_at.clone();
@@ -784,6 +859,8 @@ impl Render for DialogView {
                     // the keyboard's button: a ring in the text's colour around it, outside its own fill
                     .when(keyed, |d| d.border_2().border_color(p.text))
                     .min_w(px(96.))
+                    .flex_shrink_0()
+                    .whitespace_nowrap()
                     .h(px(32.))
                     .px_4()
                     .flex()
@@ -897,7 +974,7 @@ impl Render for DialogView {
             .child(
                 v_flex()
                     .relative()
-                    .w(px(if self.rich.is_some() { RICH_W } else { PLAIN_W }))
+                    .w(px(card_width(self.rich.is_some(), &self.buttons)))
                     // in a small window the body scrolls and the buttons stay in sight
                     .when(held, |d| d.max_h(window.viewport_size().height - px(CARD_MARGIN)))
                     // a window of its own is no taller than the screen's free area: there too the body scrolls
@@ -939,6 +1016,7 @@ impl Render for DialogView {
                             .children(self.body.as_ref().map(|b| b.view.clone()))
                             .children(self.error.clone().map(|e| div().text_xs().text_color(p.danger).child(e)))
                             .children(choice_rows)
+                            .when(self.buttons.iter().any(|b| b.big.is_some()), |d| d.child(answers.mx(px(-8.))))
                             .when(!self.checks.is_empty(), |d| d.child(self.check_list(&p, cx))),
                     ))
                     .child(div().flex_shrink_0().px_6().py_4().bg(p.hover).border_t_1().border_color(p.divider).child(self.button_row(buttons, &p, cx)))

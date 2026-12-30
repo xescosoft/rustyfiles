@@ -1111,7 +1111,7 @@ pub(crate) fn paste_virtual_with_owner(
         return;
     }
     let (tx, rx) = futures::channel::oneshot::channel();
-    let look_in = dest.clone();
+    let (look_in, look) = (dest.clone(), dest.clone());
     // (OLE wants a thread of its own, as the paste itself has)
     let _ = std::thread::Builder::new().name("rf-vfiles-clash".into()).spawn(move || {
         let _ = tx.send(rf_win::vfiles::clipboard_clashes(&look_in).unwrap_or_default());
@@ -1128,18 +1128,14 @@ pub(crate) fn paste_virtual_with_owner(
                 }?;
                 window
                     .update(cx, |_, window, cx| {
-                        let message = if clashes.len() == 1 {
-                            format!("{}: {}", t!("Bu ad hedefte zaten var"), clashes[0])
+                        // (the same answers, in the same words, as for files copied from a folder: `conflict_dialog`)
+                        let (one, to) = (clashes.len() == 1, rf_core::history::display_name(&look));
+                        let (title, message) = if one {
+                            (t!("Bu ad hedefte zaten var").to_string(), format!("{} → {to}", clashes[0]))
                         } else {
-                            format!("{} {}", clashes.len(), t!("öğe hedefte zaten var"))
+                            (format!("{} {}", clashes.len(), t!("öğe hedefte zaten var")), format!("{} → {to}", t!("Yapıştır")))
                         };
-                        let labels = vec![
-                            (t!("Değiştir").into(), crate::prompt::Kind::Primary),
-                            (t!("Atla").into(), crate::prompt::Kind::Normal),
-                            (t!("İkisini de tut").into(), crate::prompt::Kind::Normal),
-                            (t!("İptal").into(), crate::prompt::Kind::Normal),
-                        ];
-                        crate::prompt::pick_rich(t!("Yapıştır"), message, None, labels, window, cx)
+                        crate::prompt::pick_big(title, message, crate::conflict_dialog::answers(one), window, cx)
                     })
                     .ok()
             });
