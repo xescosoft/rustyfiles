@@ -58,6 +58,9 @@ pub(crate) mod compare;
 // this fork: Windows' pictures for the items of the Network, with the W11 style
 #[path = "fork_icons.rs"]
 mod fork_icons;
+// this fork: how full a drive is, on its card in This PC and on Home
+#[path = "fork_drives.rs"]
+mod fork_drives;
 // (a phone's folder read again by a merge, not from nothing)
 mod shell_merge;
 
@@ -6645,6 +6648,10 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
 /// as one line; the behaviour is unchanged.
 fn folder_layout_from_settings(p: &Path, s: &crate::settings::Settings) -> (crate::layouts::FolderLayout, bool) {
     match s.default_view {
+        // (this fork: This PC opens as File Explorer's tiles, where a drive shows how full it is)
+        crate::settings::DefaultView::Adaptive if rf_brand::BRANDED && fork_drives::is_this_pc(p) => {
+            (crate::layouts::FolderLayout { view: 3, ..default_shared_layout(s) }, false)
+        }
         crate::settings::DefaultView::Adaptive if known_kind(p).is_some() => {
                 let grid = known_kind(p) != Some(KnownKind::Downloads);
                 (
@@ -8319,7 +8326,13 @@ impl FolderView {
                 .child(crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref())))
                 .into_any_element(),
         };
-        let facts = (style == GridStyle::Cards).then(|| {
+        // (this fork: a drive in This PC says how full it is, not "File folder")
+        let drive_lines = (rf_brand::BRANDED && style == GridStyle::Cards && !renaming_here && self.location().is_this_pc())
+            .then(|| self.shell_items.get(ei as usize)?.fs_path.as_deref())
+            .flatten()
+            .and_then(|path| self.places.read(cx).drives.iter().find(|d| same_root(&d.root, path)))
+            .and_then(|d| fork_drives::lines(d, &p, px(CARD_FACT_LINE)));
+        let facts = (style == GridStyle::Cards && drive_lines.is_none()).then(|| {
             let mut f = vec![icons::type_label(e).to_string()];
             if !e.is_dir() {
                 f.push(format::size(e.size));
@@ -8434,6 +8447,7 @@ impl FolderView {
                         .gap(px(CARD_LINE_GAP))
                         // (with Explorer's measures the name is in the list's 12 px and not heavier, as Explorer's Content and Tiles views write it)
                         .child(h_flex().w_full().gap_1().items_center().children(sync_mark).child(div().flex_1().min_w_0().map(|d| if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm().font_weight(FontWeight::MEDIUM) }).line_height(px(CARD_NAME_LINE)).whitespace_nowrap().overflow_hidden().text_ellipsis().when_some(name_color, |d, c| d.text_color(c)).when(dim, |d| d.opacity(0.6)).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true)).child(name_text.clone())))
+                        .children(drive_lines)
                         .children(facts.unwrap_or_default().into_iter().map(fact_line)),
                 )
                 .children(mark),
@@ -13587,6 +13601,7 @@ impl FolderView {
             let cloud_mount = crate::places::is_google_drive_mount(&d);
             let frac = d.used_fraction();
             let bar_color = if frac > 0.9 { p.danger } else { p.accent };
+            let own_bar = fork_drives::home_bar(&d, &p, cx.global::<crate::settings::Settings>().xescosoft_look);
             let menu_root = root.clone();
             drive_roots[slot].push((root.clone(), true));
             drive_names[slot].push(crate::places::drive_name(&d));
@@ -13700,14 +13715,15 @@ impl FolderView {
                                             .tooltip(move |_, cx| rf_ui::tooltip::text(&tip, cx))
                                             .when(crate::i18n::active().is_rtl(), |d| d.flex()).child(full)
                                     })
-                                    .when(!cloud_mount && !d.no_media, |tile| tile.child(
+                                    .when(!cloud_mount && !d.no_media, |tile| tile.child(own_bar.unwrap_or_else(||
                                         div()
                                             .h(px(6.))
                                             .w_full()
                                             .rounded_full()
                                             .bg(p.pressed)
-                                            .child(div().h_full().rounded_full().bg(bar_color).w(relative(frac))),
-                                    ))
+                                            .child(div().h_full().rounded_full().bg(bar_color).w(relative(frac)))
+                                            .into_any_element(),
+                                    )))
                                     // free of total, and how full in per cent at the right (a Discord request: the card had room for it)
                                     .child(
                                         h_flex()

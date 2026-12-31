@@ -137,6 +137,9 @@ Feu clic al símbol de **xarxa** o de **volum**. S'obre un tauler amb:
 - La **brillantor**, si la pantalla ho permet.
 - Uns botons ràpids, com **Mantén despert** o **Mode d'energia**.
 
+Amb el tema W11, el cable de xarxa (Ethernet) surt l'últim i no s'apaga des d'aquí: si el cliqueu, en veieu l'estat. Amb el **botó dret** sobre un
+botó, el volum, la brillantor o la bateria surt **Configuració de…**, que porta a la pàgina de Windows que hi correspon.
+
 > Captura pendent: el centre de control obert.
 
 ### Notificacions
@@ -262,10 +265,13 @@ Amb l'Estil W11:
 - La finestra d'obrir i desar dels altres programes és com la de Windows 11: títol, **Organitza**, **Carpeta nova**, i a baix el nom, el tipus i els
   botons. L'Estil Xescosoft en manté la part de dalt i posa el peu ordenat igual.
 
+A **Aquest ordinador**, cada disc ensenya l'espai lliure i com està de ple. Amb l'Estil W11, amb la barra de Windows (vermella quan queda menys
+d'una desena part). Amb la resta, amb deu blocs i el percentatge: taronja a partir del 75 % i vermell a partir del 90 %.
+
 Amb tots els estils, les icones ocultes surten centrades sobre la fletxa, cinc per fila, i la fletxa gira.
 
-**Inici i Cerca junts amb les aplicacions** els posa a la mateixa fila que les aplicacions i amb la mateixa animació. Es mouen amb elles, al centre
-o a l'esquerra. Funciona amb tots els estils. És a **Aspecte del Dock** i al botó de dalt a l'esquerra. Desactivat, queden separats.
+**Botó de Windows i Cerca junts amb les aplicacions** els posa a la mateixa fila que les aplicacions i amb la mateixa animació. Es mouen amb elles, al centre
+o a l'esquerra. Funciona amb tots els estils. És a **Inici i cerca**, a la configuració del Dock, i al botó de dalt a l'esquerra. Desactivat, queden separats.
 
 Només hi ha un estil actiu alhora. En actualitzar el programa, l'estil que tingueu activat rep les novetats tot sol. El que hàgiu canviat a mà es queda com el teniu.
 
