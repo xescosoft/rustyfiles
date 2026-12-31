@@ -302,6 +302,8 @@ pub struct CcView {
     icons: RefCell<IconCache>,
     /// The page of the W11 style's grid (`w11_centre.rs`).
     grid_page: usize,
+    /// The way to a button's page of Windows, open after a right click on it (the W11 style's: `w11_centre::PageMenu`).
+    page_menu: Option<w11::PageMenu>,
     /// The height last given to the window (logical px).
     reported: f32,
     _subs: Vec<Subscription2>,
@@ -399,6 +401,7 @@ impl CcView {
             mixer_drag: Vec::new(),
             icons: RefCell::new(IconCache::default()),
             grid_page: 0,
+            page_menu: None,
             reported: 0.0,
             _subs: subs,
         }
@@ -607,6 +610,7 @@ impl CcView {
         self.windows_shell = rf_win::shell_switch::explorer_is_shell();
         self.anim = Some((Instant::now(), true));
         self.detail = None;
+        self.page_menu = None;
         self.unfold = Unfold::folded();
         self._unfold = None;
         self.wifi_ask = None;
@@ -1848,7 +1852,7 @@ impl CcView {
             mic.device.clone()
         };
         if look.windows {
-            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row.child(self.w11_devices(detail, list_tip, look, cx))).into_any_element());
+            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row.child(self.w11_devices(detail, list_tip, look, cx))).on_mouse_down(MouseButton::Right, w11::asks(w11::Way::Sound, cx)).into_any_element());
         }
         Some(
             self.card(look)
@@ -2449,7 +2453,7 @@ impl CcView {
             row = row.child(item);
         }
         if look.windows {
-            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row).into_any_element());
+            return Some(h_flex().h(px(cc_model::LINE_H)).flex_shrink_0().items_center().px(px(w11::INSET)).child(row).on_mouse_down(MouseButton::Right, w11::asks(w11::Way::Display, cx)).into_any_element());
         }
         Some(self.card(look).flex_shrink_0().px(px(12.)).py(px(12.)).child(row).child(div().mt(px(4.)).h(px(16.)).pl(px(4.)).text_xs().text_color(secondary).child(t!("Parlaklık"))).into_any_element())
     }
@@ -2590,9 +2594,13 @@ impl Render for CcView {
             .text_color(look.pal.text().hsla())
             .text_size(px(13.))
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, ev: &KeyDownEvent, window, cx| match ev.keystroke.key.as_str() {
+            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| match ev.keystroke.key.as_str() {
                 "escape" => {
                     cx.stop_propagation();
+                    if this.page_menu.take().is_some() {
+                        cx.notify();
+                        return;
+                    }
                     cx.defer(|cx| super::panel::close(CloseCause::Escape, cx));
                 }
                 "tab" => {
@@ -2609,6 +2617,7 @@ impl Render for CcView {
                 Some(g) => super::grow_view::body(&g, body).into_any_element(),
                 None => body.into_any_element(),
             })
+            .children(self.w11_page_menu(&look, window, cx))
             .into_any_element()
     }
 }

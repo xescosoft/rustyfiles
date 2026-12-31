@@ -33,7 +33,6 @@ fn pages(cells: usize) -> usize {
 #[derive(Clone, Copy)]
 enum Press {
     Radio(RadioKind),
-    Wired,
     List(Detail),
     Quick(Quick),
     /// The panel's own, which Windows' foot has no room for: a picture of the screen, what the panel shows, and Windows' panel.
@@ -50,7 +49,96 @@ struct Cell {
     tip: String,
     lit: bool,
     press: Press,
+    way: Option<Way>,
     list: Option<Detail>,
+}
+
+/// A page of Windows' Settings a right click leads to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    Wifi,
+    Bluetooth,
+    Ethernet,
+    Network,
+    Colors,
+    Power,
+    NightLight,
+    Focus,
+    Airplane,
+    Display,
+    Sound,
+}
+
+impl Way {
+    fn of(press: Press) -> Option<Way> {
+        Some(match press {
+            Press::Radio(RadioKind::WiFi) => Way::Wifi,
+            Press::Radio(RadioKind::Bluetooth) => Way::Bluetooth,
+            Press::List(_) => Way::Network,
+            Press::Quick(Quick::Dark) => Way::Colors,
+            Press::Quick(Quick::Awake | Quick::Power) => Way::Power,
+            Press::Quick(Quick::NightLight) => Way::NightLight,
+            Press::Quick(Quick::Focus) => Way::Focus,
+            Press::Quick(Quick::Airplane) => Way::Airplane,
+            Press::Quick(Quick::Project | Quick::Cast) => Way::Display,
+            Press::Snip | Press::Edit | Press::Windows => return None,
+        })
+    }
+
+    fn uri(self) -> &'static str {
+        match self {
+            Way::Wifi => "ms-settings:network-wifi",
+            Way::Bluetooth => "ms-settings:bluetooth",
+            Way::Ethernet => "ms-settings:network-ethernet",
+            Way::Network => "ms-settings:network",
+            Way::Colors => "ms-settings:colors",
+            Way::Power => "ms-settings:powersleep",
+            Way::NightLight => "ms-settings:nightlight",
+            Way::Focus => Quick::Focus.page().unwrap_or("ms-settings:notifications"),
+            Way::Airplane => "ms-settings:network-airplanemode",
+            Way::Display => "ms-settings:display",
+            Way::Sound => "ms-settings:sound",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        let [ca, es, en] = match self {
+            Way::Wifi => ["Configuració de Wi-Fi", "Configuración de Wi-Fi", "Wi-Fi settings"],
+            Way::Bluetooth => ["Configuració de Bluetooth", "Configuración de Bluetooth", "Bluetooth settings"],
+            Way::Ethernet => ["Configuració d'Ethernet", "Configuración de Ethernet", "Ethernet settings"],
+            Way::Network => ["Configuració de xarxa", "Configuración de red", "Network settings"],
+            Way::Colors => ["Configuració de colors", "Configuración de colores", "Color settings"],
+            Way::Power => ["Configuració d'energia", "Configuración de energía", "Power settings"],
+            Way::NightLight => ["Configuració de llum nocturna", "Configuración de luz nocturna", "Night light settings"],
+            Way::Focus => ["Configuració de notificacions", "Configuración de notificaciones", "Notification settings"],
+            Way::Airplane => ["Configuració de mode avió", "Configuración de modo avión", "Airplane mode settings"],
+            Way::Display => ["Configuració de pantalla", "Configuración de pantalla", "Display settings"],
+            Way::Sound => ["Configuració de so", "Configuración de sonido", "Sound settings"],
+        };
+        match crate::i18n::active().code() {
+            "ca" => ca,
+            "es-ES" | "es-419" => es,
+            _ => en,
+        }
+    }
+}
+
+/// The menu of a right click: one row, where the pointer was.
+pub(super) struct PageMenu {
+    way: Way,
+    at: Point<Pixels>,
+}
+
+const MENU_W: f32 = 240.;
+const MENU_H: f32 = 42.;
+
+/// A right click that opens the way to `way`.
+pub(super) fn asks(way: Way, cx: &mut Context<CcView>) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
+        this.page_menu = Some(PageMenu { way, at: ev.position });
+        cx.stop_propagation();
+        cx.notify();
+    })
 }
 
 /// The track, with what is behind the thumb in the accent colour, and Windows' round thumb: `inner_w` as `liquid::slider_parts`' own.
@@ -88,7 +176,7 @@ pub(super) fn slider_parts(p: &ThemePalette, inner_w: f32, frac: f32, dragging: 
 impl CcView {
     fn w11_cells(&self, words: Words, cx: &App) -> Vec<Cell> {
         let net = sysstate::network(cx);
-        let mut cells = Vec::new();
+        let (mut cells, mut last) = (Vec::new(), None);
         for t in self.tiles_now(cx) {
             let list = cc_model::detail_of(t);
             let (id, icon, text, name, press) = match t {
@@ -110,7 +198,12 @@ impl CcView {
                     ("w11-bluetooth", cc_model::bluetooth_icon(&b), text, name, Press::Radio(RadioKind::Bluetooth))
                 }
                 Tile::Network => match self.wired_card() {
-                    Some(card) => ("w11-network", L::EthernetPort, cc_model::wired_text(self.wired_ask.unwrap_or(card.enabled), net.as_ref(), words), None, Press::Wired),
+                    // (Windows has no switch for the wired card here: a press shows the network, and it stands after all the others)
+                    Some(card) => {
+                        let text = cc_model::wired_text(card.enabled, net.as_ref(), words);
+                        last = Some(Cell { id: ("w11-network", 0), icon: L::EthernetPort, tip: format!("{} · {}", text.title, text.subtitle), name: text.title, lit: text.active, press: Press::List(Detail::Network), way: Some(Way::Ethernet), list: None });
+                        continue;
+                    }
                     None => {
                         let n = net.clone().unwrap_or_default();
                         ("w11-network", cc_model::network_icon(network::glyph(&n)), cc_model::network_text(&n, words), None, Press::List(Detail::Network))
@@ -120,18 +213,64 @@ impl CcView {
                 Tile::Battery => continue,
             };
             let split = !matches!(press, Press::List(_));
-            cells.push(Cell { id: (id, 0), icon, tip: format!("{} · {}", text.title, text.subtitle), name: name.unwrap_or(text.title), lit: text.active, press, list: list.filter(|_| split) });
+            cells.push(Cell { id: (id, 0), icon, tip: format!("{} · {}", text.title, text.subtitle), name: name.unwrap_or(text.title), lit: text.active, press, way: Way::of(press), list: list.filter(|_| split) });
         }
         let state = self.quick_state();
         for q in self.quick_now(cx) {
-            cells.push(Cell { id: ("w11-quick", q as usize), icon: q.icon(&state), name: q.name(words).into(), tip: q.tip(&state, words).into(), lit: q.lit(&state), press: Press::Quick(q), list: None });
+            cells.push(Cell { id: ("w11-quick", q as usize), icon: q.icon(&state), name: q.name(words).into(), tip: q.tip(&state, words).into(), lit: q.lit(&state), press: Press::Quick(q), way: Way::of(Press::Quick(q)), list: None });
         }
-        cells.push(Cell { id: ("w11-snip", 0), icon: L::Scissors, name: t!("Ekran alıntısı").into(), tip: t!("Ekran alıntısı").into(), lit: false, press: Press::Snip, list: None });
-        cells.push(Cell { id: ("w11-edit", 0), icon: L::SlidersHorizontal, name: t!("Paneli düzenle").into(), tip: t!("Paneli düzenle").into(), lit: false, press: Press::Edit, list: None });
+        cells.push(Cell { id: ("w11-snip", 0), icon: L::Scissors, name: t!("Ekran alıntısı").into(), tip: t!("Ekran alıntısı").into(), lit: false, press: Press::Snip, way: None, list: None });
+        cells.push(Cell { id: ("w11-edit", 0), icon: L::SlidersHorizontal, name: t!("Paneli düzenle").into(), tip: t!("Paneli düzenle").into(), lit: false, press: Press::Edit, way: None, list: None });
         if self.w11_windows(cx) {
-            cells.push(Cell { id: ("w11-windows", 0), icon: L::PanelRight, name: t!("Windows hızlı ayarları").into(), tip: t!("Windows hızlı ayarları").into(), lit: false, press: Press::Windows, list: None });
+            cells.push(Cell { id: ("w11-windows", 0), icon: L::PanelRight, name: t!("Windows hızlı ayarları").into(), tip: t!("Windows hızlı ayarları").into(), lit: false, press: Press::Windows, way: None, list: None });
         }
+        cells.extend(last);
         cells
+    }
+
+    /// The row of a right click, over everything: a press beside it only closes it.
+    pub(super) fn w11_page_menu(&self, look: &super::Look, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let menu = self.page_menu.as_ref()?;
+        let (way, room, hover) = (menu.way, window.viewport_size(), look.pal.hover_fill().hsla());
+        let left = f32::from(menu.at.x).min(f32::from(room.width) - MENU_W - 8.).max(8.);
+        let top = f32::from(menu.at.y).min(f32::from(room.height) - MENU_H - 8.).max(8.);
+        let away = |this: &mut Self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>| {
+            this.page_menu = None;
+            cx.stop_propagation();
+            cx.notify();
+        };
+        let row = h_flex()
+            .id("w11-page-menu-row")
+            .h_full()
+            .px(px(10.))
+            .gap(px(10.))
+            .items_center()
+            .rounded(px(4.))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.page_menu = None;
+                this.open_settings(way.uri(), cx);
+            }))
+            .child(w11_side::panel_symbol(L::Settings, 16., look.pal.text().hsla()))
+            .child(div().flex_1().min_w_0().truncate().child(way.name()));
+        let card = div()
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(MENU_W))
+            .h(px(MENU_H))
+            .p(px(4.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(look.theme.border)
+            .bg(look.theme.card_bg.opacity(1.))
+            .shadow_lg()
+            .occlude()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(row);
+        let all = div().absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(away)).on_mouse_down(MouseButton::Right, cx.listener(away)).child(card);
+        Some(all.into_any_element())
     }
 
     fn w11_windows(&self, cx: &App) -> bool {
@@ -146,7 +285,6 @@ impl CcView {
     fn w11_press(&mut self, press: Press, cx: &mut Context<Self>) {
         match press {
             Press::Radio(kind) => self.press_radio(kind, cx),
-            Press::Wired => self.press_wired(cx),
             Press::List(d) => self.toggle_detail(d, cx),
             Press::Quick(q) => self.press_quick(q, cx),
             Press::Snip => self.start_snip(cx),
@@ -188,6 +326,7 @@ impl CcView {
             .flex_1()
             .min_w_0()
             .h(px(cc_model::GRID_H))
+            .when_some(cell.way, |d, way| d.on_mouse_down(MouseButton::Right, asks(way, cx)))
             .child(
                 h_flex()
                     .w_full()
@@ -379,6 +518,7 @@ impl CcView {
                 .hover(move |s| s.bg(hover))
                 .tooltip(move |_, cx| rf_ui::tooltip::text(tip.clone(), cx))
                 .on_click(cx.listener(|this, _, _, cx| this.open_settings("ms-settings:powersleep", cx)))
+                .on_mouse_down(MouseButton::Right, asks(Way::Power, cx))
                 .child(crate::dock::w11_battery::symbol(&b, look.pal.text().hsla(), 1.))
                 .child(div().text_xs().child(level))
         });
@@ -640,7 +780,15 @@ fn texts() -> &'static Texts {
 
 #[cfg(test)]
 mod tests {
-    use super::pages;
+    use super::{Press, Quick, RadioKind, Way, pages};
+
+    #[test]
+    fn a_right_click_leads_to_the_page_of_what_was_clicked() {
+        assert_eq!(Way::of(Press::Radio(RadioKind::WiFi)).map(Way::uri), Some("ms-settings:network-wifi"));
+        assert_eq!(Way::of(Press::Radio(RadioKind::Bluetooth)).map(Way::uri), Some("ms-settings:bluetooth"));
+        assert!(Quick::ALL.iter().all(|q| Way::of(Press::Quick(*q)).is_some()));
+        assert_eq!(Way::of(Press::Snip), None);
+    }
 
     #[test]
     fn six_buttons_to_a_page_and_one_page_at_least() {
