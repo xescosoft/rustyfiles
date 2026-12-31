@@ -1710,6 +1710,10 @@ pub(crate) fn page(p: &Palette, s: &Settings, size_slider: Option<AnyElement>, s
                 let live = Needs::DockOn.met(s) && s.dock_own_control_centre;
                 out.push(crate::dock::cc_card::card(p, s, live).into_any_element());
             }
+            // (this fork: Start and search in the apps' row, among the settings of the Start button, where it is looked for)
+            if rf_brand::BRANDED && e.field == "dock_own_start" {
+                out.extend(crate::fork_run::joined_card(p, s));
+            }
             // (this fork: Windows 11's battery, with the other two ways to draw it)
             if rf_brand::BRANDED && e.field == "dock_battery_block" {
                 out.push(crate::fork_run::battery_card(p, s));
@@ -1717,7 +1721,6 @@ pub(crate) fn page(p: &Palette, s: &Settings, size_slider: Option<AnyElement>, s
             // (this fork: the Dock like Windows 11's, and the bar's colour)
             if rf_brand::BRANDED && e.field == "dock_bar_app_theme" {
                 out.push(crate::fork_run::dock_card(p, s));
-                out.extend(crate::fork_run::joined_card(p, s));
                 out.push(crate::fork_run::bar_card(p, color_picker(p, &s.dock_bar_color, |s, v| s.dock_bar_color = v)));
             }
             // which rows that menu has: a list too, so a card of its own (`dock/menu_card.rs`) right under the menu's switch; inert while
