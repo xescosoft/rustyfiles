@@ -1,5 +1,8 @@
 //! "Replace or skip files" for the W11 style: the question and the comparison of `conflict_dialog` arranged as Windows 11 has them. The
 //! answers and the keys are that dialog's own; only the drawing and the two ticks a file has in the comparison are here.
+//!
+//! And the same question inside the progress window (`fork_progress`), under the operation that asks, for every style: each with the
+//! answers as it draws them in the dialog.
 
 use super::*;
 
@@ -79,12 +82,48 @@ fn texts() -> &'static Texts {
     }
 }
 
+/// The question's own title, for the window that holds it.
+pub(crate) fn window_title() -> &'static str {
+    texts().window
+}
+
+/// The question for the progress window. It is answered "cancel" when it is dropped without an answer, as in the dialog.
+pub(crate) fn hosted(list: Vec<Conflict>, reply: Rc<RefCell<Option<Reply>>>, cx: &mut App) -> Entity<ConflictView> {
+    let n = list.len();
+    let verb = crate::status_center::verb_of(&reply, cx);
+    let windows = crate::settings::w11_edition() >= crate::fork_run::W11_FILES;
+    let hl = first_highlight(Some(crate::transfer_view::primary_answer(cx)), list.iter().any(cloud_folder));
+    let hl = if windows { first(hl) } else { hl };
+    cx.new(|cx| ConflictView {
+        list,
+        choice: vec![Resolve::KeepBoth; n],
+        each: false,
+        hl,
+        reply,
+        focus: cx.focus_handle(),
+        windowed: false,
+        hosted: true,
+        verb,
+        compare: windows.then(|| Compare::new(n, cx)),
+    })
+}
+
+/// The operation goes on: the window that holds the question draws it without.
+pub(super) fn answered(cx: &mut App) {
+    if let Some(ops) = cx.try_global::<crate::status_center::OpsGlobal>().map(|g| g.0.clone()) {
+        ops.update(cx, |_, cx| cx.notify());
+    }
+}
+
 /// The labels for the question of a paste (`super::answers`): no line under them, as Windows has none.
 #[cfg(windows)]
 pub(super) fn labels(one: bool) -> [&'static str; 2] {
     let (t, i) = (texts(), usize::from(!one));
     [t.replace[i], t.skip[i]]
 }
+
+/// How tall the comparison gets in the progress window before it scrolls by itself.
+const HOSTED_LIST_H: f32 = 340.;
 
 /// What the comparison keeps of each file, and the pictures it shows.
 pub(super) struct Compare {
@@ -157,6 +196,95 @@ fn tick(id: impl Into<ElementId>, on: bool, p: &Palette) -> Stateful<Div> {
 }
 
 impl ConflictView {
+    /// Whether it compares the files one by one now: that wants a wider window.
+    pub(crate) fn is_wide(&self) -> bool {
+        self.each
+    }
+
+    pub(crate) fn focus_handle(&self) -> FocusHandle {
+        self.focus.clone()
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.send(None);
+    }
+
+    /// "Copying 3 items from A to B".
+    pub(crate) fn route(&self) -> String {
+        let (from, to) = (place(self.list.first(), false), place(self.list.first(), true));
+        match self.verb.as_deref() {
+            Some(verb) => format!("{verb} {}", (texts().route)(self.list.len(), &from, &to)),
+            None => format!("{from} → {to}"),
+        }
+    }
+
+    /// The question as a part of the progress window: what is asked, and the answers below.
+    pub(super) fn hosted_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let p = Palette::for_window(window);
+        let (t, n, windows) = (texts(), self.list.len(), self.compare.is_some());
+        let folders = self.list.iter().any(cloud_folder);
+        let heading = if self.each {
+            t.which.to_string()
+        } else if n == 1 {
+            (t.one)(&rf_core::history::display_name(&self.list[0].src))
+        } else {
+            (t.many)(n)
+        };
+        let heading = div().px_4().child(heading).map(|d| if windows { d.text_lg().text_color(p.accent) } else { d.text_base().font_weight(FontWeight::SEMIBOLD) });
+        let body = match (self.each, windows) {
+            (true, true) => {
+                let (from, to) = (place(self.list.first(), false), place(self.list.first(), true));
+                self.w11_compare(&from, &to, &p, cx).max_h(px(HOSTED_LIST_H))
+            }
+            (true, false) => v_flex().max_h(px(HOSTED_LIST_H)).child(self.render_each(&p, cx)),
+            (false, true) => self.w11_answers(&p, cx).px_2().pb_0(),
+            (false, false) => v_flex().children(self.render_single(&p).map(|d| d.mx_4())).child(self.render_big(&p, cx).px_2()),
+        };
+        let foot = if self.each {
+            Some(
+                h_flex()
+                    .gap_2()
+                    .child(button(&p, "cf-back", t!("Geri"), false).on_click(cx.listener(|v, _, _, cx| {
+                        v.each = false;
+                        cx.notify();
+                    })))
+                    .child(div().flex_1())
+                    .child(button(&p, "cf-go", t!("Devam"), true).on_click(cx.listener(|v, _, window, cx| {
+                        let c = v.choice.clone();
+                        v.answer(Some(c), window, cx);
+                    }))),
+            )
+        } else {
+            (n > 1 && !folders).then(|| self.newer_link(&p, cx))
+        };
+        v_flex()
+            .id("conflict-hosted")
+            .w_full()
+            .gap_2()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|v, ev: &KeyDownEvent, window, cx| v.on_key(ev, window, cx)))
+            .child(heading)
+            .when(self.each && windows, |d| d.child(div().px_4().text_xs().text_color(p.text_secondary).child(t.which_why)))
+            .when(folders, |d| d.child(div().px_4().text_xs().text_color(p.text_secondary).child(folder_note())))
+            .child(body)
+            .children(foot.map(|f| f.px_4().pt_1()))
+            .into_any_element()
+    }
+
+    /// (Windows has no such answer; it is worth keeping for several files)
+    fn newer_link(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        h_flex().child(
+            div()
+                .id("cf-newer")
+                .text_sm()
+                .text_color(p.accent)
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .child(t!("Yalnızca daha yenileri değiştir"))
+                .on_click(cx.listener(|v, _, window, cx| v.newer(window, cx))),
+        )
+    }
+
     /// The arrows go through the answers shown. True: the key was for that.
     pub(super) fn w11_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         if self.compare.is_none() || self.each || !matches!(key, "up" | "down") {
@@ -268,8 +396,9 @@ impl ConflictView {
                 })))
                 .child(div().min_w_0().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
         };
-        let heads = h_flex().px_6().pb_2().gap_4().child(head(true, (t.from)(from), cx)).child(head(false, (t.there)(to), cx));
-        let mut rows = v_flex().id("w11-list").min_h_0().flex_1().overflow_y_scroll().px_6().border_t_1().border_color(p.divider);
+        let pad = px(if self.hosted { 16. } else { 24. });
+        let heads = h_flex().px(pad).pb_2().gap_4().child(head(true, (t.from)(from), cx)).child(head(false, (t.there)(to), cx));
+        let mut rows = v_flex().id("w11-list").min_h_0().flex_1().overflow_y_scroll().px(pad).border_t_1().border_color(p.divider);
         for &i in listed.iter().take(SHOWN) {
             rows = rows.child(
                 v_flex()
@@ -287,7 +416,7 @@ impl ConflictView {
         v_flex().min_h_0().flex_1().child(heads).child(rows).when(same > 0, |d| {
             d.child(
                 h_flex()
-                    .px_6()
+                    .px(pad)
                     .py_3()
                     .gap_3()
                     .border_t_1()
@@ -369,19 +498,7 @@ impl ConflictView {
                     .child(button(&p, "cf-cancel", t!("İptal"), false).on_click(cx.listener(|v, _, window, cx| v.answer(None, window, cx)))),
             )
         } else {
-            // (Windows has no such answer; it is worth keeping for several files)
-            (n > 1 && !folders).then(|| {
-                h_flex().child(
-                    div()
-                        .id("cf-newer")
-                        .text_sm()
-                        .text_color(p.accent)
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .child(t!("Yalnızca daha yenileri değiştir"))
-                        .on_click(cx.listener(|v, _, window, cx| v.newer(window, cx))),
-                )
-            })
+            (n > 1 && !folders).then(|| self.newer_link(&p, cx))
         };
         div()
             .id("conflict-layer")

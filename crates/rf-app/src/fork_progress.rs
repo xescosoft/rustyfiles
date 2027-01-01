@@ -1,7 +1,8 @@
 //! The progress of copies, moves and deletes in a small window of its own, as Windows shows it: a fourth choice of Settings › Files ›
 //! "Where to show progress", beside the original's three. One window for everything that runs. What it says comes from the Status
 //! Center's own list (`status_center::OpView`), and the pause and cancel buttons are the same calls. A name that already exists is
-//! asked in the dialog, as with "Only the Status Center".
+//! asked here too, under the operation it stops (`conflict_dialog::hosted`), as Windows does: several that ask or run stand one under
+//! another and scroll.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
@@ -10,6 +11,7 @@ use gpui::*;
 use rf_core::transfer::{self as xfer, Outcome, Stage};
 use rf_ui::{FluentBuilder as _, Icon, IconName as L, h_flex, tokens::icon, v_flex};
 
+use crate::conflict_dialog::ConflictView;
 use crate::settings::TransferProgress;
 use crate::status_center::{OpPhase, OpView, Ops};
 use crate::t;
@@ -17,6 +19,10 @@ use crate::theme::{self, Palette};
 use crate::transfer_view as tv;
 
 const WIDTH: f32 = 450.;
+/// While files are compared one by one.
+const WIDE: f32 = 640.;
+/// How much of the screen's height the window takes before what it says scrolls.
+const MOST_H: f32 = 0.85;
 const GRAPH_H: f32 = 88.;
 
 struct Texts {
@@ -236,10 +242,12 @@ pub(crate) fn sync(ops: &Entity<Ops>, cx: &mut App) {
     for (id, bytes, paused) in running {
         graphs.entry(id).or_default().note(now(), bytes, paused);
     }
-    let windows = cx.windows();
+    // (an operation whose window was closed still has to be answered)
+    for (id, _) in ops.read(cx).questions() {
+        cx.global_mut::<Host>().closed.remove(&id);
+    }
+    let open = open_now(cx);
     let host = cx.global::<Host>();
-    // (it can be gone without a word of ours: the last main window takes every other with it, `last_window::settle`)
-    let open = host.window.filter(|w| windows.iter().any(|o| o.window_id() == w.window_id()));
     let due = wanted && !rows(ops, &host.closed, cx).is_empty();
     match open {
         None if due => {
@@ -255,6 +263,23 @@ pub(crate) fn sync(ops: &Entity<Ops>, cx: &mut App) {
         }
         _ => {}
     }
+}
+
+/// The window, when it is there. (It can be gone without a word of ours: the last main window takes every other with it,
+/// `last_window::settle`.)
+fn open_now(cx: &App) -> Option<AnyWindowHandle> {
+    let window = cx.try_global::<Host>()?.window?;
+    cx.windows().iter().any(|o| o.window_id() == window.window_id()).then_some(window)
+}
+
+/// Whether the questions are asked in this window.
+pub(crate) fn asks(cx: &App) -> bool {
+    cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.transfer_progress == TransferProgress::Window) && open_now(cx).is_some()
+}
+
+/// Brings the window with the questions forward. `false`: they are asked elsewhere.
+pub(crate) fn bring_forward(cx: &mut App) -> bool {
+    asks(cx) && open_now(cx).is_some_and(|w| w.update(cx, |_, w, _| w.activate_window()).is_ok())
 }
 
 /// In the middle of the window in use, without taking the keyboard from it.
@@ -278,18 +303,34 @@ fn open_window(ops: &Entity<Ops>, cx: &mut App) -> Option<AnyWindowHandle> {
     let ops = ops.clone();
     let opened = cx.open_window_sync(options, move |window, cx| {
         crate::glass::keep_out_of_capture(crate::look::window::hwnd_of(window));
-        let of = ops.clone();
+        let view = cx.new(|cx| {
+            let _sub = cx.observe_in(&ops, window, |v: &mut ProgressWindow, _, window, cx| {
+                v.take_questions(window, cx);
+                cx.notify();
+            });
+            ProgressWindow { _sub, ops: ops.clone(), title: String::new(), questions: Vec::new() }
+        });
+        let (of, me) = (ops.clone(), view.downgrade());
         window.on_window_should_close(cx, move |_, cx| {
+            // closed without an answer is "cancel", as the question's own window has it
+            let _ = me.update(cx, |v, cx| {
+                for (_, q) in v.questions.drain(..) {
+                    q.update(cx, |q, _| q.cancel());
+                }
+            });
             let gone: Vec<u64> = rows(&of, &HashSet::new(), cx).iter().map(|v| v.id).collect();
             let host = cx.global_mut::<Host>();
             host.window = None;
             host.closed = gone.into_iter().collect();
             true
         });
-        cx.new(|cx| ProgressWindow { _sub: cx.observe(&ops, |_, _, cx| cx.notify()), ops, title: String::new() })
+        view
     });
     match opened {
-        Ok(h) => Some(h.into()),
+        Ok(h) => {
+            let _ = h.update(cx, |v, window, cx| v.take_questions(window, cx));
+            Some(h.into())
+        }
         Err(e) => {
             log::warn!("progress window: {e:#}");
             None
@@ -297,10 +338,34 @@ fn open_window(ops: &Entity<Ops>, cx: &mut App) -> Option<AnyWindowHandle> {
     }
 }
 
+/// Moves the window back when it has grown past the right or the lower edge of its screen.
+fn keep_on(area: Bounds<Pixels>, window: &mut Window) {
+    let now = window.bounds();
+    let (x, y) = (past(now.right(), area.right()), past(now.bottom(), area.bottom()));
+    if x == 0. && y == 0. {
+        return;
+    }
+    let (hwnd, k) = (crate::look::window::hwnd_of(window), window.scale_factor());
+    window.on_next_frame(move |_, cx| {
+        let Some((r, _)) = rf_win::window::rect(hwnd) else { return };
+        let (x, y) = ((x * k).ceil() as i32, (y * k).ceil() as i32);
+        // (from a task: GPUI drops a move that comes while the app is borrowed, as `prompt::fit_window` has it)
+        cx.spawn(async move |_| rf_win::window::place_quietly(hwnd, [r[0] - x, r[1] - y, r[2] - x, r[3] - y])).detach();
+    });
+}
+
+/// How far an edge is past the screen's, 0 when it is not.
+fn past(edge: Pixels, limit: Pixels) -> f32 {
+    let by = f32::from(edge) - f32::from(limit);
+    if by > 1. { by } else { 0. }
+}
+
 struct ProgressWindow {
     ops: Entity<Ops>,
     /// The title Windows was last told.
     title: String,
+    /// The operations that wait for an answer, each with its question, in the order they asked.
+    questions: Vec<(u64, Entity<ConflictView>)>,
     _sub: Subscription,
 }
 
@@ -312,7 +377,7 @@ fn percent(v: &OpView) -> Option<String> {
 fn heading(v: &OpView) -> String {
     match (&v.phase, v.stage) {
         (OpPhase::Failed(_), _) => tv::failure_text(v),
-        (_, Stage::Asking) => tv::waiting_text().to_string(),
+        (_, Stage::Asking) => crate::conflict_dialog::window_title().to_string(),
         _ if v.paused => t!("Duraklatıldı").to_string(),
         _ => percent(v).map_or_else(|| texts().working.to_string(), |n| texts().complete.replace("{n}", &n)),
     }
@@ -327,6 +392,50 @@ fn title_of(rows: &[OpView]) -> String {
 }
 
 impl ProgressWindow {
+    /// Follows the questions of the operations: a new one brings the window forward with the keyboard on it, an answered one goes and
+    /// leaves the keyboard to the next.
+    fn take_questions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let pending = self.ops.read(cx).questions();
+        let before = self.questions.len();
+        self.questions.retain(|(id, _)| pending.iter().any(|(p, _)| p == id));
+        let mut focus = self.questions.len() < before;
+        let waiting = !self.questions.is_empty();
+        for (id, q) in pending {
+            if self.questions.iter().any(|(known, _)| *known == id) {
+                continue;
+            }
+            let (list, reply) = q.parts();
+            let view = crate::conflict_dialog::hosted(list, reply, cx);
+            // (it draws itself again inside this window, which then has another size)
+            cx.observe(&view, |_, _, cx| cx.notify()).detach();
+            self.questions.push((id, view));
+            // (the keyboard stays with a question that is being answered)
+            focus |= !waiting;
+            window.activate_window();
+        }
+        if focus && let Some((_, q)) = self.questions.first() {
+            let handle = q.read(cx).focus_handle();
+            window.focus(&handle, cx);
+        }
+    }
+
+    /// An operation that waits: what it does, with its cancel button, and the question below.
+    fn asking_row(&self, v: &OpView, q: &Entity<ConflictView>, p: &Palette, cx: &App) -> AnyElement {
+        let (ops, id) = (self.ops.clone(), v.id);
+        v_flex()
+            .gap_2()
+            .child(
+                h_flex()
+                    .px_4()
+                    .gap_2()
+                    .items_center()
+                    .child(div().flex_1().min_w_0().text_xs().text_color(p.text_secondary).line_clamp(2).child(q.read(cx).route()))
+                    .child(tv::icon_button(("pw-x", id as usize), p, L::X, t!("İptal"), move |_, cx| ops.update(cx, |o, cx| o.cancel_op(id, cx)))),
+            )
+            .child(q.clone())
+            .into_any_element()
+    }
+
     fn row(&self, v: &OpView, details: bool, g: Option<&Graph>, p: &Palette) -> AnyElement {
         let (id, vid) = (v.id as usize, v.id);
         let failed = matches!(v.phase, OpPhase::Failed(_));
@@ -356,6 +465,7 @@ impl ProgressWindow {
         // (an engine that counts no bytes has no speed to draw: the bar)
         let graph = g.filter(|_| details && running).and_then(|g| graph(g, v.frac?, !v.paused, color, p));
         v_flex()
+            .px_4()
             .gap_2()
             .child(div().text_xs().text_color(p.text_secondary).line_clamp(2).child(if failed { v.title.clone() } else { v.words.clone() }))
             .child(
@@ -392,9 +502,15 @@ impl Render for ProgressWindow {
             window.set_window_title(&title);
             self.title = title.clone();
         }
-        let running = rows.iter().any(|v| v.phase == OpPhase::Running);
+        // (one that waits has no details to show)
+        let running = rows.iter().any(|v| v.phase == OpPhase::Running && v.stage != Stage::Asking);
+        let wide = self.questions.iter().any(|(_, q)| q.read(cx).is_wide());
+        let width = if wide { WIDE } else { WIDTH };
+        let screen = window.display(cx).map(|d| d.visible_bounds());
+        let most = screen.map_or(f32::MAX, |b| (f32::from(b.size.height) * MOST_H).floor());
         let toggle = h_flex()
             .id("pw-details")
+            .mx_4()
             .gap_1p5()
             .items_center()
             .text_xs()
@@ -408,39 +524,51 @@ impl Render for ProgressWindow {
                 host.details = !host.details;
                 cx.notify();
             }));
-        let height = window.viewport_size().height;
-        let mut list = v_flex().px_4().pb_3().gap_3();
+        let have = window.viewport_size();
+        let mut list = v_flex().pb_3().gap_3();
         for (i, v) in rows.iter().enumerate() {
             if i > 0 {
                 list = list.child(div().h(px(1.)).w_full().bg(p.border));
             }
-            list = list.child(self.row(v, details, host.graphs.get(&v.id), &p));
+            let question = self.questions.iter().find(|(id, _)| *id == v.id && v.stage == Stage::Asking);
+            list = list.child(match question {
+                Some((_, q)) => self.asking_row(v, q, &p, cx),
+                None => self.row(v, details, host.graphs.get(&v.id), &p),
+            });
         }
         div()
             .size_full()
             .bg(if p.window_bg.a >= 1.0 { p.window_bg } else { p.card_bg })
             .text_color(p.text)
             .font_family(cx.global::<rf_ui::Theme>().font_family.clone())
+            .flex()
+            .flex_col()
+            .child(div().flex_shrink_0().child(p.title_bar(theme::TITLEBAR_H, div().px_1().text_xs().child(title))))
             .child(
-                v_flex()
-                    .relative()
-                    .w_full()
-                    .child(p.title_bar(theme::TITLEBAR_H, div().px_1().text_xs().child(title)))
-                    .child(list.when(running, |d| d.child(toggle)))
-                    // the window is as high as what it says
-                    .child(
-                        canvas(
-                            move |b, window, _| {
-                                let h = b.size.height.ceil();
-                                if (f32::from(h) - f32::from(height)).abs() > 1. {
-                                    window.on_next_frame(move |w, _| w.resize(size(px(WIDTH), h)));
-                                }
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .inset_0(),
-                    ),
+                div().id("pw-list").flex_1().min_h_0().overflow_y_scroll().child(
+                    v_flex()
+                        .relative()
+                        .w_full()
+                        .flex_shrink_0()
+                        .child(list.when(running, |d| d.child(toggle)))
+                        // the window is as high as what it says, and stays on the screen
+                        .child(
+                            canvas(
+                                move |b, window, _| {
+                                    let want = size(px(width), px((f32::from(b.size.height) + f32::from(theme::TITLEBAR_H)).ceil().min(most)));
+                                    let off = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() > 1.;
+                                    if off(want.width, have.width) || off(want.height, have.height) {
+                                        window.on_next_frame(move |w, _| w.resize(want));
+                                    } else if let Some(area) = screen {
+                                        keep_on(area, window);
+                                    }
+                                },
+                                |_, _, _, _| {},
+                            )
+                            .absolute()
+                            .inset_0(),
+                        ),
+                ),
             )
     }
 }
@@ -482,6 +610,12 @@ mod tests {
         assert_eq!((line[0].0, line.last().unwrap().0), (0., 0.6));
         assert!(line.iter().all(|p| (0. ..=0.75).contains(&p.1)) && level < line[1].1);
         assert!(Graph::default().curve(0.3).is_none());
+    }
+
+    #[test]
+    fn only_a_window_past_the_edge_moves() {
+        use gpui::px;
+        assert_eq!([super::past(px(900.), px(1000.)), super::past(px(1000.5), px(1000.)), super::past(px(1040.), px(1000.))], [0., 0., 40.]);
     }
 
     #[test]

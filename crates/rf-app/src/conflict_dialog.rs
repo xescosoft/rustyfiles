@@ -20,6 +20,7 @@ use crate::theme::{self, Palette};
 // this fork: the W11 style's arrangement
 #[path = "fork_conflict.rs"]
 mod w11;
+pub(crate) use w11::{hosted, window_title};
 
 /// Rows drawn in the list; the rest keep both.
 const SHOWN: usize = 200;
@@ -46,6 +47,8 @@ pub struct ConflictView {
     focus: FocusHandle,
     /// The dialog is a window of its own (see [`show_windowed`]).
     windowed: bool,
+    /// The question stands in the progress window, under its operation (`fork_progress`, this fork).
+    hosted: bool,
     /// "Copying", "Moving"…, as the operation's title begins.
     verb: Option<String>,
     /// The W11 style is on: drawn as Windows 11 has it, and what its comparison keeps.
@@ -101,7 +104,7 @@ pub fn show_shared(list: Vec<Conflict>, reply: Rc<RefCell<Option<Reply>>>, windo
         let chosen = cx.global::<crate::settings::Settings>().conflict_in_dialog.then(|| crate::transfer_view::primary_answer(cx));
         let hl = first_highlight(chosen, list.iter().any(cloud_folder));
         let hl = if w11 { w11::first(hl) } else { hl };
-        let view = cx.new(|cx| ConflictView { list, choice: vec![Resolve::KeepBoth; n], each: false, hl, reply: r2, focus: cx.focus_handle(), windowed: false, verb, compare: w11.then(|| w11::Compare::new(n, cx)) });
+        let view = cx.new(|cx| ConflictView { list, choice: vec![Resolve::KeepBoth; n], each: false, hl, reply: r2, focus: cx.focus_handle(), windowed: false, hosted: false, verb, compare: w11.then(|| w11::Compare::new(n, cx)) });
         window.focus(&view.read(cx).focus.clone(), cx);
         let hwnd = crate::look::window::hwnd_of(window);
         let cover = rf_win::desktop::cover::is_cover(hwnd);
@@ -279,6 +282,9 @@ impl ConflictView {
 
     fn answer(&mut self, answer: Option<Vec<Resolve>>, window: &mut Window, cx: &mut Context<Self>) {
         self.send(answer);
+        if self.hosted {
+            return w11::answered(cx);
+        }
         close(window, cx);
     }
 
@@ -423,6 +429,34 @@ pub(crate) fn answers(one: bool) -> Vec<(SharedString, L, SharedString)> {
 }
 
 impl ConflictView {
+    /// A single clash: both versions side by side under the title.
+    fn render_single(&self, p: &Palette) -> Option<Div> {
+        (self.list.len() == 1).then(|| {
+            let c = &self.list[0];
+            let (src_newer, dst_newer) = newer_flags(c);
+            let name = rf_core::history::display_name(&c.src);
+            h_flex()
+                .mx_6()
+                .mb_3()
+                .px_3()
+                .py_2()
+                .gap_3()
+                .items_center()
+                .rounded(theme::RADIUS_SM)
+                .bg(p.content_bg)
+                .child(Icon::new(if c.src_dir { L::Folder } else { L::File }).size(px(22.)).text_color(p.text_secondary))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(2.))
+                        .child(div().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
+                        .child(side(p, t!("Gelen"), c.src_size, c.src_dir, c.src_time, src_newer))
+                        .child(side(p, t!("Hedefte"), c.dst_size, c.dst_dir, c.dst_time, dst_newer)),
+                )
+        })
+    }
+
     /// The three big answers and "choose for each".
     fn render_big(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let one = self.list.len() == 1;
@@ -545,6 +579,9 @@ fn button(p: &Palette, id: &'static str, text: &'static str, primary: bool) -> S
 
 impl Render for ConflictView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.hosted {
+            return self.hosted_body(window, cx);
+        }
         if self.compare.is_some() {
             return self.w11_layer(window, cx);
         }
@@ -556,31 +593,7 @@ impl Render for ConflictView {
         let route = self.verb.as_ref().map_or_else(|| route.clone(), |verb| format!("{verb} · {route}"));
         let title = if n == 1 { t!("Bu ad hedefte zaten var").to_string() } else { format!("{} {}", n, t!("öğe hedefte zaten var")) };
 
-        // a single clash: both versions side by side under the title
-        let single = (n == 1).then(|| {
-            let c = &self.list[0];
-            let (src_newer, dst_newer) = newer_flags(c);
-            let name = rf_core::history::display_name(&c.src);
-            h_flex()
-                .mx_6()
-                .mb_3()
-                .px_3()
-                .py_2()
-                .gap_3()
-                .items_center()
-                .rounded(theme::RADIUS_SM)
-                .bg(p.content_bg)
-                .child(Icon::new(if c.src_dir { L::Folder } else { L::File }).size(px(22.)).text_color(p.text_secondary))
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(px(2.))
-                        .child(div().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
-                        .child(side(&p, t!("Gelen"), c.src_size, c.src_dir, c.src_time, src_newer))
-                        .child(side(&p, t!("Hedefte"), c.dst_size, c.dst_dir, c.dst_time, dst_newer)),
-                )
-        });
+        let single = self.render_single(&p);
 
         let windowed = self.windowed;
         let body: AnyElement = if self.each {

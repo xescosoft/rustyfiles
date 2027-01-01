@@ -302,6 +302,9 @@ Si us agrada tenir l'Inici a l'esquerra, com a Windows 10, trieu **Tot a l'esque
 **Finestra de progrés.** En copiar o moure, el progrés pot sortir en una finestra a part, amb el gràfic de velocitat a «Més detalls».
 Al cercador de la configuració escriviu *progrés* i, a **On es mostra el progrés**, trieu **Finestra a part, com Windows 11**. Els estils
 Xescosoft i W11 ja la posen. Tancar-la no atura la còpia: per aturar-la, premeu la X del costat de la pausa.
+Si un fitxer ja existeix, la pregunta (substituir, ometre, comparar) surt a la mateixa finestra, sota la còpia que s'espera. Si n'hi ha
+més d'una, surten una sota l'altra. Tancar la finestra amb una pregunta pendent cancel·la aquella còpia.
+Per treure la finestra, trieu **Barra d'estat**, **Targeta flotant** o **Només al Centre d'estat** a la mateixa opció.
 
 **Paperera al lateral.** Un clic l'obre; amb el botó dret es restaura l'últim element eliminat o es buida, amb confirmació. També s'hi
 poden arrossegar fitxers. A **Aparença → Seccions de la barra lateral** es mostra o s'amaga, i se'n tria el lloc: al final, a la llista o
@@ -319,7 +322,7 @@ entre les carpetes fixades. L'Estil W11 la posa entre les fixades.
 | Ciutat del temps | Mostra el temps a l'illa esquerra. |
 | Franja de Mostra l'escriptori | Afegeix el botó del racó, com a Windows. |
 | Mostra els segons al rellotge | Afegeix els segons. |
-| Mostra el nivell de la bateria | Per a portàtils. |
+| Mostra el nivell de la bateria | Per a portàtils. Amb l'estil W11: verda, groga per sota del 40 %, taronja per sota del 25 % i vermella per sota del 15 %. |
 | Mostra les finestres de tots els escriptoris | Inclou els altres escriptoris virtuals. |
 | Fes servir el centre de control de … | Si la desactiveu, s'obre la configuració ràpida de Windows. |
 | Fes servir el calendari de … | Si la desactiveu, s'obre el calendari de Windows. |

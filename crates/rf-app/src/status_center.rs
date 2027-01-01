@@ -99,6 +99,11 @@ pub struct Question {
 }
 
 impl Question {
+    /// What it is about, and where its answer goes.
+    pub(crate) fn parts(self) -> (Vec<rf_win::fastcopy::Conflict>, std::rc::Rc<std::cell::RefCell<Option<crate::conflict_dialog::Reply>>>) {
+        (self.list, self.reply)
+    }
+
     /// Still waiting (the dialog may have answered it already).
     fn pending(&self) -> bool {
         self.reply.borrow().is_some()
@@ -472,6 +477,11 @@ impl Ops {
         (q.count == 1).then(|| q.list.first().map(|c| c.dst.clone())).flatten()
     }
 
+    /// The questions nobody has answered yet, each with its operation (the progress window asks them, `fork_progress`).
+    pub(crate) fn questions(&self) -> Vec<(u64, Question)> {
+        self.ops.iter().filter_map(|o| o.question.clone().filter(Question::pending).map(|q| (o.id, q))).collect()
+    }
+
     /// The oldest question nobody has answered, and the window its paste began in.
     fn waiting_question(&self) -> Option<(Question, Option<AnyWindowHandle>)> {
         self.ops.iter().find_map(|o| o.question.clone().filter(Question::pending).map(|q| (q, o.paste_window)))
@@ -515,6 +525,9 @@ impl Ops {
         let Some(q) = self.ops.iter().find(|o| o.id == id).and_then(|o| o.question.clone()).filter(Question::pending) else { return };
         // (not now: the click is inside that window's update)
         cx.defer(move |cx| {
+            if crate::fork_progress::bring_forward(cx) {
+                return;
+            }
             // with every question in the dialog one is often open already, in another window: opening it here would answer that
             // one "cancel"
             if cx.global::<crate::settings::Settings>().conflict_in_dialog && crate::conflict_dialog::bring_forward(cx) {
@@ -938,6 +951,10 @@ fn start_tracked(
             }
             for (list, reply) in asks {
                 cx.update(|cx| {
+                    // (the window of its own asks under the operation itself)
+                    if crate::fork_progress::asks(cx) {
+                        return;
+                    }
                     let s = cx.global::<crate::settings::Settings>();
                     let (mode, always_dialog) = (s.transfer_progress, s.conflict_in_dialog);
                     // Only a browser window draws the strip or the card. Work started on the
@@ -1071,7 +1088,7 @@ pub(crate) fn transfer_paste(
 
 /// Opens the dialog for a question that came while another one had it (only with the setting that asks every question there).
 pub(crate) fn ask_waiting(cx: &mut App) {
-    if !cx.global::<crate::settings::Settings>().conflict_in_dialog || crate::conflict_dialog::is_open(cx) {
+    if !cx.global::<crate::settings::Settings>().conflict_in_dialog || crate::conflict_dialog::is_open(cx) || crate::fork_progress::asks(cx) {
         return;
     }
     let Some(ops) = cx.try_global::<OpsGlobal>().map(|g| g.0.clone()) else { return };
