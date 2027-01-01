@@ -640,6 +640,11 @@ fn explorer_tray() -> Option<(isize, u32)> {
     found
 }
 
+/// Explorer's own taskbar window, never the one of the tray host (`start_press`, this fork).
+pub(super) fn explorer_taskbar() -> Option<isize> {
+    explorer_tray().map(|t| t.0)
+}
+
 /// Result of one direct `WM_COPYDATA` (`DW_APPBAR`) send to Explorer's taskbar window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SendOutcome {

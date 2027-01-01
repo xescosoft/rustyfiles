@@ -117,6 +117,7 @@ pub mod pinorder;
 pub mod pins;
 pub mod preview;
 pub mod recents;
+pub mod start_press;
 pub mod searchmark;
 pub mod power;
 pub mod resample;
