@@ -41,6 +41,21 @@ enum Press {
     Windows,
 }
 
+impl Press {
+    /// Its name in the user's order.
+    fn key(self) -> &'static str {
+        match self {
+            Press::Radio(RadioKind::WiFi) => "wifi",
+            Press::Radio(_) => "bluetooth",
+            Press::List(_) => cc_order::NETWORK,
+            Press::Quick(q) => q.key(),
+            Press::Snip => cc_order::SNIP,
+            Press::Edit => cc_order::EDIT,
+            Press::Windows => cc_order::WINDOWS,
+        }
+    }
+}
+
 struct Cell {
     id: (&'static str, usize),
     icon: L,
@@ -219,12 +234,17 @@ impl CcView {
         for q in self.quick_now(cx) {
             cells.push(Cell { id: ("w11-quick", q as usize), icon: q.icon(&state), name: q.name(words).into(), tip: q.tip(&state, words).into(), lit: q.lit(&state), press: Press::Quick(q), way: Way::of(Press::Quick(q)), list: None });
         }
-        cells.push(Cell { id: ("w11-snip", 0), icon: L::Scissors, name: t!("Ekran alıntısı").into(), tip: t!("Ekran alıntısı").into(), lit: false, press: Press::Snip, way: None, list: None });
-        cells.push(Cell { id: ("w11-edit", 0), icon: L::SlidersHorizontal, name: t!("Paneli düzenle").into(), tip: t!("Paneli düzenle").into(), lit: false, press: Press::Edit, way: None, list: None });
+        if !hidden(cc_order::SNIP, cx) {
+            cells.push(Cell { id: ("w11-snip", 0), icon: L::Scissors, name: t!("Ekran alıntısı").into(), tip: t!("Ekran alıntısı").into(), lit: false, press: Press::Snip, way: None, list: None });
+        }
+        if !hidden(cc_order::EDIT, cx) {
+            cells.push(Cell { id: ("w11-edit", 0), icon: L::SlidersHorizontal, name: t!("Paneli düzenle").into(), tip: t!("Paneli düzenle").into(), lit: false, press: Press::Edit, way: None, list: None });
+        }
         if self.w11_windows(cx) {
             cells.push(Cell { id: ("w11-windows", 0), icon: L::PanelRight, name: t!("Windows hızlı ayarları").into(), tip: t!("Windows hızlı ayarları").into(), lit: false, press: Press::Windows, way: None, list: None });
         }
         cells.extend(last);
+        cc_order::sort(&button_order(cx), &mut cells, |c| c.press.key());
         cells
     }
 
@@ -279,7 +299,7 @@ impl CcView {
 
     /// How many buttons the grid has now: the layout's rows follow.
     pub(super) fn w11_count(&self, cx: &App) -> usize {
-        self.tiles_now(cx).iter().filter(|t| **t != Tile::Battery).count() + self.quick_now(cx).len() + 2 + usize::from(self.w11_windows(cx))
+        self.tiles_now(cx).iter().filter(|t| **t != Tile::Battery).count() + self.quick_now(cx).len() + [cc_order::SNIP, cc_order::EDIT].iter().filter(|k| !hidden(k, cx)).count() + usize::from(self.w11_windows(cx))
     }
 
     fn w11_press(&mut self, press: Press, cx: &mut Context<Self>) {

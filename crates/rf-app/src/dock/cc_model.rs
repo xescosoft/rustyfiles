@@ -605,6 +605,8 @@ pub struct QuickState {
     /// Windows' energy saver (battery saver before it) is on. It holds the power mode at best power efficiency: a mode asked for
     /// then is taken and at once undone, and Windows' own Settings do not let the mode be changed while it is on.
     pub saver: bool,
+    /// Windows' night light (this fork). `None`: it cannot be told here, and the button opens Windows' page.
+    pub night: Option<bool>,
 }
 
 /// Windows' page of "do not disturb": Windows 10 has it on a page of its own (Focus assist), Windows 11 among the notifications.
@@ -660,6 +662,7 @@ impl Quick {
     pub fn page_at(self, s: &QuickState) -> Option<&'static str> {
         match self {
             Quick::Power if s.saver => Some("ms-settings:batterysaver"),
+            Quick::NightLight if s.night.is_some() => None,
             _ => self.page(),
         }
     }
@@ -688,6 +691,7 @@ impl Quick {
             Quick::Dark => s.dark,
             Quick::Awake => s.awake,
             Quick::Power => s.saver || s.power.is_some_and(|m| m != PowerMode::Balanced),
+            Quick::NightLight => s.night == Some(true),
             _ => false,
         }
     }
@@ -1698,7 +1702,7 @@ mod tests {
     #[test]
     fn the_quick_buttons_are_the_ones_not_hidden_and_say_what_they_are_at() {
         let none = |_: &str| false;
-        let state = QuickState { dark: true, awake: false, power: Some(PowerMode::Balanced), saver: false };
+        let state = QuickState { dark: true, awake: false, power: Some(PowerMode::Balanced), saver: false, night: None };
         assert_eq!(quick_buttons(&none, &state), Quick::ALL);
         // no power mode told by Windows: no such button
         let no_power = QuickState { power: None, ..state };
@@ -1710,7 +1714,7 @@ mod tests {
         assert!(quick_buttons(&|k| k == "quick", &state).is_empty());
         // lit, symbol and words
         assert!(Quick::Dark.lit(&state) && !Quick::Awake.lit(&state) && !Quick::Power.lit(&state) && !Quick::Cast.lit(&state));
-        let fast = QuickState { power: Some(PowerMode::Performance), awake: true, dark: false, saver: false };
+        let fast = QuickState { power: Some(PowerMode::Performance), awake: true, dark: false, saver: false, night: None };
         assert!(Quick::Power.lit(&fast) && Quick::Awake.lit(&fast) && !Quick::Dark.lit(&fast));
         assert_eq!([Quick::Power.icon(&state), Quick::Power.icon(&fast), Quick::Power.icon(&QuickState { power: Some(PowerMode::Efficiency), ..state })], [L::Gauge, L::Zap, L::Leaf]);
         assert_eq!(Quick::Power.tip(&state, TR), "Güç modu: dengeli");
@@ -1725,6 +1729,9 @@ mod tests {
         }
         assert_eq!(Quick::ALL.iter().filter(|q| q.page().is_some()).count(), 4);
         assert_eq!(Quick::NightLight.page(), Some("ms-settings:nightlight"));
+        // where Windows tells whether the night light is on, a press turns it, and it is lit while it is on
+        let night = |on| QuickState { night: on, ..state };
+        assert_eq!([None, Some(false), Some(true)].map(|n| (Quick::NightLight.page_at(&night(n)).is_some(), Quick::NightLight.lit(&night(n)))), [(true, false), (false, false), (false, true)]);
         assert_eq!((super::focus_page(19045), super::focus_page(22000)), ("ms-settings:quiethours", "ms-settings:notifications"));
         assert_eq!(super::focus_page(0), "ms-settings:notifications", "an unread build");
         // energy saver holds the power mode: the button says so and opens energy saver's page instead of asking for a mode Windows

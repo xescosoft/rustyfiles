@@ -39,6 +39,7 @@ pub mod btaudio;
 pub mod hyperwatch;
 pub mod media;
 pub mod netspeed;
+pub mod night_light;
 pub mod network;
 pub mod inuse;
 pub mod power;

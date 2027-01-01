@@ -140,6 +140,12 @@ Feu clic al símbol de **xarxa** o de **volum**. S'obre un tauler amb:
 Amb el tema W11, el cable de xarxa (Ethernet) surt l'últim i no s'apaga des d'aquí: si el cliqueu, en veieu l'estat. Amb el **botó dret** sobre un
 botó, el volum, la brillantor o la bateria surt **Configuració de…**, que porta a la pàgina de Windows que hi correspon.
 
+**Triar i ordenar els botons.** Premeu **Edita el tauler** al mateix centre de control, o obriu **Configuració → Dock i escriptori → Safata, rellotge i centre de control**. Arrossegueu
+una fila o feu servir les fletxes per canviar-ne l'ordre; l'interruptor mostra o amaga el botó. **Torna a l'ordre habitual** desfà l'ordre.
+
+**Llum nocturna.** Un clic l'encén o l'apaga. Si Windows desa aquest ajust d'una manera que el programa no coneix, el clic obre la pàgina de
+Windows, com abans.
+
 > Captura pendent: el centre de control obert.
 
 ### Notificacions

@@ -2407,6 +2407,9 @@ pub struct Settings {
     /// The parts of our control centre the user hid (Settings > Dock): names of `dock::cc_model::PARTS` (a tile, a card, the row of
     /// quick buttons) and of single quick buttons (`Quick::key`). Empty: everything the machine has is shown.
     pub dock_cc_hidden: Vec<String>,
+    /// This fork: the control centre's buttons in the user's order, by the same names and a few more (`dock::cc_order`). Empty: the
+    /// usual order.
+    pub dock_cc_order: Vec<String>,
     /// The dock's clock opens our own calendar panel (on). Off: the old behaviour, it sends Win+N (Windows' notification centre and calendar).
     pub dock_own_calendar: bool,
     /// Show ISO week numbers beside the rows of the dock's own month grid.
@@ -3424,6 +3427,7 @@ impl Default for Settings {
             dock_volume_right_click_menu: false,
             dock_cc_windows_button: false,
             dock_cc_hidden: Vec::new(),
+            dock_cc_order: Vec::new(),
             dock_own_calendar: true,
             dock_calendar_weeks: false,
             dock_own_notifications: true,

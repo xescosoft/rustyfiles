@@ -98,6 +98,7 @@ mod reorder;
 mod right;
 pub mod size_pref;
 pub mod cc_card;
+mod cc_order;
 pub mod menu_card;
 pub mod status_card;
 pub(crate) mod side_card;

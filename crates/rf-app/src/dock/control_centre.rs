@@ -75,6 +75,7 @@ use rf_win::sysstatus::brightness::{self, BrightnessSnapshot};
 use rf_win::sysstatus::media::{self, Artwork, Media, MediaSnapshot, Transport};
 use rf_win::sysstatus::inuse::{self, InUse};
 use rf_win::sysstatus::network::{self, Link};
+use rf_win::sysstatus::night_light;
 use rf_win::sysstatus::power::{self, BatterySnapshot};
 use rf_win::sysstatus::radio::{self, Kind as RadioKind, Power as RadioPower};
 
@@ -88,6 +89,7 @@ use rf_win::sysstatus::toggles::{self, PowerMode};
 use rf_win::sysstatus::wifi::{self, Listing, WifiSnapshot};
 
 use super::cc_model::{self, Area, Detail, Quick, QuickState, Section, Shown, Swap, Tile, Unfold, Words};
+use super::cc_order;
 use super::icons::{self, IconCache};
 use super::look::{Env, Palette};
 use super::sysstate::{self, SysState};
@@ -162,6 +164,11 @@ fn hidden(part: &str, cx: &App) -> bool {
     without(part) || cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_cc_hidden.iter().any(|h| h == part))
 }
 
+/// The buttons' order the user chose (`dock_cc_order`, this fork).
+fn button_order(cx: &App) -> Vec<String> {
+    cx.try_global::<crate::settings::Settings>().map(|s| s.dock_cc_order.clone()).unwrap_or_default()
+}
+
 /// How long a network's row says "connecting" after it was chosen, when Windows never says it is connected.
 const JOIN_WAIT: Duration = Duration::from_secs(16);
 /// How long a Bluetooth device's row says "connecting" or "disconnecting" after its sound was asked to.
@@ -183,8 +190,8 @@ enum Ev {
     Mic(audio::AudioSnapshot),
     /// The output devices and the programs that play on them, with their levels (read while the mixer is out).
     Mixer(Vec<MixerDevice>),
-    /// What was read off the interface's thread: who uses the microphone and the camera, Windows' dark mode, the power mode.
-    Seen(InUse, bool, Option<PowerMode>),
+    /// What was read off the interface's thread: who uses the microphone and the camera, Windows' dark mode, the power mode, the night light.
+    Seen(InUse, bool, Option<PowerMode>, Option<bool>),
     Wifi(WifiSnapshot),
     Bluetooth(BluetoothSnapshot),
     Battery(BatterySnapshot),
@@ -241,6 +248,8 @@ pub struct CcView {
     /// Windows' dark mode and power mode as last read (a press on their buttons changes them here at once).
     dark: bool,
     power: Option<PowerMode>,
+    /// Windows' night light (this fork), as `QuickState::night`.
+    night: Option<bool>,
     wifi: Option<WifiSnapshot>,
     bluetooth: Option<BluetoothSnapshot>,
     battery: Option<BatterySnapshot>,
@@ -367,6 +376,7 @@ impl CcView {
             in_use: InUse::default(),
             dark: false,
             power: None,
+            night: None,
             wifi: None,
             bluetooth: None,
             battery: None,
@@ -440,6 +450,7 @@ impl CcView {
             let at = tiles.iter().position(|t| *t == Tile::Battery).unwrap_or(tiles.len());
             tiles.insert(at, Tile::Network);
         }
+        cc_order::sort(&button_order(cx), &mut tiles, cc_order::tile_key);
         tiles
     }
 
@@ -509,12 +520,14 @@ impl CcView {
     }
 
     fn quick_state(&self) -> QuickState {
-        QuickState { dark: self.dark, awake: toggles::is_awake(), power: self.power, saver: self.battery.is_some_and(|b| b.saver) }
+        QuickState { dark: self.dark, awake: toggles::is_awake(), power: self.power, saver: self.battery.is_some_and(|b| b.saver), night: self.night }
     }
 
     /// The quick buttons the row shows now (`cc_model::quick_buttons`).
     fn quick_now(&self, cx: &App) -> Vec<Quick> {
-        cc_model::quick_buttons(&|key| hidden(key, cx), &self.quick_state())
+        let mut quick = cc_model::quick_buttons(&|key| hidden(key, cx), &self.quick_state());
+        cc_order::sort(&button_order(cx), &mut quick, |q| q.key());
+        quick
     }
 
     fn shown_now(&self, cx: &App) -> Shown {
@@ -998,8 +1011,8 @@ impl CcView {
         // of them again every few seconds while the panel is open
         let seen = cx.spawn(async move |this, cx| {
             loop {
-                let read = cx.background_executor().spawn(async { (inuse::read(), toggles::is_dark(), toggles::power_mode()) }).await;
-                if this.update(cx, |me, cx| me.apply(Ev::Seen(read.0, read.1, read.2), cx)).is_err() {
+                let read = cx.background_executor().spawn(async { (inuse::read(), toggles::is_dark(), toggles::power_mode(), night_light::is_on()) }).await;
+                if this.update(cx, |me, cx| me.apply(Ev::Seen(read.0, read.1, read.2, read.3), cx)).is_err() {
                     break;
                 }
                 cx.background_executor().timer(IN_USE_POLL).await;
@@ -1088,10 +1101,11 @@ impl CcView {
                     }
                 }
             }
-            Ev::Seen(using, dark, power) => {
+            Ev::Seen(using, dark, power, night) => {
                 self.in_use = using;
                 self.dark = dark;
                 self.power = power;
+                self.night = night;
             }
             // (Windows has said what was pressed for: the pressed state has done its work)
             Ev::Wifi(w) => {
@@ -1179,6 +1193,10 @@ impl CcView {
                 });
                 cx.defer(|cx| super::panel::close(CloseCause::Chosen, cx));
                 return;
+            }
+            Quick::NightLight if self.night.is_some() => {
+                self.night = self.night.map(|on| !on);
+                night_light::set(self.night == Some(true));
             }
             Quick::NightLight | Quick::Focus | Quick::Airplane | Quick::Cast => {
                 if let Some(page) = q.page() {
@@ -2470,7 +2488,8 @@ impl CcView {
         let (state, quick) = (self.quick_state(), self.quick_now(cx));
         // (where rustyfiles is the shell there is no Explorer, and nothing that would answer Win+A)
         let windows = self.windows_shell && cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_cc_windows_button);
-        let (size, gap) = cc_model::bottom_buttons(quick.len() + 3 + usize::from(windows), (panel_width - 2.0 * cc_model::PAD).max(0.0));
+        let (snip, edit) = (!hidden(cc_order::SNIP, cx), !hidden(cc_order::EDIT, cx));
+        let (size, gap) = cc_model::bottom_buttons(quick.len() + 1 + [snip, edit, windows].into_iter().filter(|b| *b).count(), (panel_width - 2.0 * cc_model::PAD).max(0.0));
         let mut left = h_flex().gap(px(gap)).items_center();
         for q in quick {
             let stop = self.stop("cc-quick", q as usize, cx);
@@ -2490,11 +2509,11 @@ impl CcView {
                         .on_click(cx.listener(|this, _, _, cx| this.open_windows_panel(cx))),
                 )
             })
-            .child(
+            .children(edit.then(|| {
                 self.round_button("cc-edit", L::SlidersHorizontal, size, false, look, (Some(&edit_focus), Some(t!("Paneli düzenle"))))
-                    .on_click(cx.listener(|this, _, _, cx| this.open_edit(cx))),
-            )
-            .child(self.round_button("cc-snip", L::Scissors, size, false, look, (Some(&snip_focus), Some(t!("Ekran alıntısı")))).on_click(cx.listener(|this, _, _, cx| this.start_snip(cx))))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_edit(cx)))
+            }))
+            .children(snip.then(|| self.round_button("cc-snip", L::Scissors, size, false, look, (Some(&snip_focus), Some(t!("Ekran alıntısı")))).on_click(cx.listener(|this, _, _, cx| this.start_snip(cx)))))
             .child(self.round_button("cc-gear", L::Settings, size, false, look, (Some(&focus), Some(t!("Ayarlar")))).on_click(cx.listener(|this, _, _, cx| this.open_settings("ms-settings:", cx))));
         h_flex().h(px(cc_model::BOTTOM_H)).flex_shrink_0().items_center().justify_between().child(left).child(right).into_any_element()
     }

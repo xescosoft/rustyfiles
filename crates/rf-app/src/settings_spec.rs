@@ -495,6 +495,7 @@ pub(crate) const PLACEMENT: &[Place] = {
     p("dock_show_desktop", Some(DockTray), Top),
     p("dock_own_control_centre", Some(DockTray), Top),
     p("dock_cc_hidden", Some(DockTray), Child),
+    p("dock_cc_order", Some(DockTray), Child),
     p("dock_monitor_brightness", Some(DockTray), Child),
     p("dock_volume_preview_sound", Some(DockTray), Child),
     p("dock_volume_mixer", Some(DockTray), Child),
