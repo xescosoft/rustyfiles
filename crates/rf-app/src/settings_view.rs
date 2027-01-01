@@ -8893,6 +8893,9 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             }
         }),
     ]);
+    // (this fork: the same look and settings for every user of the PC)
+    #[cfg(windows)]
+    out.extend(crate::fork_all_users::share_card(p));
     out.push(reset_all_card(p));
     // rustyfiles and Windows › Startup and background (design 1.1.2, M14): the two switches people looked for under General
     part_at(out.len(), Sub::WindowsStartup);

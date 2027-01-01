@@ -249,7 +249,7 @@ const EDITION: u8 = 4;
 /// The edition that brought Windows' pictures for the network's items and its question about names that already exist.
 pub(crate) const W11_FILES: u8 = 4;
 /// The Start button's picture, in the settings folder: four blue squares of our own drawing.
-const START: &str = "start-w11.svg";
+pub(crate) const START: &str = "start-w11.svg";
 const START_PICTURE: &str = include_str!("../../../brands/themes/w11/start.svg");
 const LOOK_THEME: &str = include_str!("../../../brands/themes/w11/theme.toml");
 const LOOK_SETTINGS: &str = include_str!("../../../brands/themes/w11/settings.toml");
@@ -426,6 +426,34 @@ fn set_dock(on: bool, cx: &mut App) {
         });
     })
     .detach();
+}
+
+/// The settings `s` came whole from elsewhere, with a style on in them (`fork_all_users`): what turning it off gives back are the usual
+/// values, as the user's own ones from before are not of this style, and the Start button's picture is put where `s` looks for it.
+pub(crate) fn style_came(s: &Settings, home: &Path) -> std::io::Result<()> {
+    let usual = Settings::default();
+    let keep = |name: &str, on: bool, values: toml::Table| match on {
+        true => std::fs::write(home.join(name), toml::to_string(&values).unwrap_or_default()),
+        false => match std::fs::remove_file(home.join(name)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        },
+    };
+    let mut keys = toml::Table::new();
+    Look::ALL.iter().for_each(|l| keys.extend(look_values(*l)));
+    let mut own = values_of(&usual, &keys);
+    own.insert("theme_folder".into(), "".into());
+    if look_on(s) == Some(Look::W11) {
+        own.insert(DOCK_OWN.into(), false.into());
+    }
+    keep(BEFORE, look_on(s).is_some(), own)?;
+    let mut dock = dock_values();
+    dock.insert("dock_start_icon".into(), "".into());
+    keep(DOCK_BEFORE, s.dock_w11, values_of(&usual, &dock))?;
+    if Path::new(&s.dock_start_icon) == home.join(START) {
+        std::fs::write(home.join(START), START_PICTURE)?;
+    }
+    Ok(())
 }
 
 /// Whether `icon` is the brand's logo as 1.3.5.1's style put it on the Start button: its place, and nothing but that picture in it.

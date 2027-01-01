@@ -112,6 +112,7 @@ L'instal·lador normal:
 - No canvia mai l'aspecte: en una instal·lació nova es veu el del programa original i una actualització deixa el que hi havia.
   Qui té activat un estil nostre en rep les novetats, però no el que hagi canviat a mà.
   Única excepció: el logo que la 1.3.5.1 posava a l'Inici passa a ser els quatre quadrats.
+- Un administrador pot donar el seu tema i els seus ajustos a tots els usuaris, amb un botó de Configuració. Mai ho fa l'instal·lador sol.
 - Les dues modalitats s'han de detectar entre elles, per no quedar instal·lades alhora sense voler.
 
 Arxius de programa no fa anar el programa més lent. Configuració, índex i complements van a les carpetes de cada usuari.

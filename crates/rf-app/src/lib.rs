@@ -46,6 +46,8 @@ mod bench_view;
 mod fast_start;
 mod brand;
 mod fork_about;
+#[cfg(windows)]
+mod fork_all_users;
 mod fork_progress;
 mod fork_right_drag;
 mod fork_run;
@@ -1719,6 +1721,9 @@ pub fn main() {
         update_splash::run();
         return;
     }
+    // (this fork: the look and the settings an administrator gave to all users, before anything reads the settings)
+    #[cfg(windows)]
+    fork_all_users::take_at_start();
     // The start at sign-in: the dock first, before anything of the app's own is prepared (see `dock::control::start_early`). One
     // line in the log says how long after Explorer this process came, so that a slow sign-in can be read from the log afterwards.
     // Not for a test copy that runs beside the real app.

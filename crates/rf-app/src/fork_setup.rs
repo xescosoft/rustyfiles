@@ -16,6 +16,9 @@ pub(crate) fn run() -> Option<i32> {
             crate::installer::after_install_or_update();
             Some(0)
         }
+        // the look and the settings for all users, from the button in Settings and with an administrator's rights
+        "--setup-share" => Some(crate::fork_all_users::put(Some(std::path::Path::new(args.get(1)?)))),
+        "--setup-unshare" => Some(crate::fork_all_users::put(None)),
         // before an uninstall deletes the files. With administrator rights when it was installed for all users
         "--setup-undo" => Some(undo(all_users)),
         _ => None,

@@ -105,6 +105,10 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}"; AppUserModelID: "Xescos
 Filename: "{app}\{#Exe}"; Parameters: "--setup-updated"; Flags: runasoriginaluser runhidden waituntilterminated; Check: IsUpdate
 Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#StringChange(Name, '&', '&&')}}"; Flags: runasoriginaluser nowait postinstall skipifsilent
 
+[UninstallDelete]
+; the look and the settings for all users, put there by the program (fork_all_users.rs); an update leaves it
+Type: files; Name: "{app}\all-users.zip"
+
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Xescosoft.{#Id}_is1';

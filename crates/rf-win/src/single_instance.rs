@@ -127,6 +127,20 @@ pub fn is_announced(what: &str) -> bool {
     }
 }
 
+/// Whether an instance of `app` runs in this session, with these rights or higher ones. Nothing is sent to it.
+pub fn runs(app: &str) -> bool {
+    let w = wide(&names_for(app).0);
+    unsafe {
+        match OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(w.as_ptr())) {
+            Ok(h) => {
+                let _ = CloseHandle(h);
+                true
+            }
+            Err(e) => e.code() == windows::Win32::Foundation::ERROR_ACCESS_DENIED.to_hresult(),
+        }
+    }
+}
+
 /// The instance of `app` runs with higher rights than this process (it was started as administrator, this one was not): its mutex
 /// is there but this process may not open it, and its pipe refuses this process as well. Such a launch used to run as a second first
 /// instance and leave its main process and DirectLook behind (issue 1732).

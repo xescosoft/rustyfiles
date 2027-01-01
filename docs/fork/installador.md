@@ -23,6 +23,21 @@ powershell -ExecutionPolicy Bypass -File installers\build.ps1 xesco-files
 - No deixa tenir-lo dues vegades: avisa si ja hi és per a tots, només per a l'usuari o amb Velopack.
 - Vol Windows 10 1809 o posterior.
 
+## El mateix tema i ajustos per a tots els usuaris
+
+Només en una instal·lació per a tots els usuaris: **Configuració → Sistema → Còpia de seguretat i restabliment** → **Aplica a tothom…**.
+Windows demana permís d'administrador.
+
+- Desa el tema i els ajustos de qui ho prem a `all-users.zip`, a la carpeta del programa, on només escriu un administrador.
+- Cada usuari els rep un sol cop, la propera vegada que obre el programa. Després pot canviar el que vulgui.
+- Si l'administrador ho torna a aplicar, tothom ho torna a rebre.
+- No es comparteixen: carpetes fixades, historial, sessions, paquets d'icones, programes o imatges de la carpeta personal, ni l'ajust de
+  gestor de fitxers.
+- Els ajustos que tenia cada usuari queden a `settings-before-all-users.toml`, a la seva carpeta de configuració.
+- **Deixa de fer-ho** treu el fitxer. Qui ja ho havia rebut es queda com està. Actualitzar el conserva i desinstal·lar l'esborra.
+
+Codi: `crates/rf-app/src/fork_all_users.rs`.
+
 ## Desinstal·lar
 
 Abans d'esborrar res, l'exe s'executa amb `--setup-undo` i desfà el que ha canviat a Windows. És el pas important: si una carpeta
