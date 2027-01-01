@@ -1,5 +1,6 @@
 //! The battery as Windows 11 draws it in its taskbar, for `dock_battery_w11` (this fork): a lying battery filled as far as its level,
-//! green while it charges, yellow with energy saver or when it runs low, red when it is nearly empty. Drawn here, not copied: no
+//! green while there is enough, yellow with energy saver or when it goes down, orange when it runs low and red when it is nearly
+//! empty; the bolt says that it is plugged in. Drawn here, not copied: no
 //! picture or font of Microsoft's is in it.
 
 use gpui::*;
@@ -24,14 +25,17 @@ fn fill_width(percent: Option<u8>) -> f32 {
     }
 }
 
-/// The fill's colour on the dark and on the light dock; `None`: the text's. Green as long as it is plugged in, also when it is full.
+/// From here down it is yellow: a word before the orange of a low battery.
+const GOING_DOWN: u8 = 40;
+
+/// The fill's colour on the dark and on the light dock; `None` (no reading): the text's. Green as long as it is plugged in.
 fn colours(s: &BatterySnapshot) -> Option<(u32, u32)> {
     match battery_tone(s) {
         _ if s.charging || s.on_ac => Some((0x9fd89f, 0x107c10)),
         BatteryTone::Critical => Some((0xf0504a, 0xc42b1c)),
-        BatteryTone::Low => Some((0xffc83d, 0xe0a100)),
-        _ if s.saver => Some((0xffc83d, 0xe0a100)),
-        _ => None,
+        BatteryTone::Low => Some((0xff9a3d, 0xd86a00)),
+        _ if s.saver || s.percent.is_some_and(|p| p <= GOING_DOWN) => Some((0xffc83d, 0xe0a100)),
+        _ => s.percent.map(|_| (0x9fd89f, 0x107c10)),
     }
 }
 
@@ -106,10 +110,13 @@ mod tests {
 
     #[test]
     fn the_colour_says_the_state() {
-        assert_eq!(colours(&at(80)), None);
+        assert_eq!(colours(&BatterySnapshot { percent: None, ..at(0) }), None, "no reading");
         let charging = colours(&BatterySnapshot { charging: true, on_ac: true, ..at(10) });
         let saver = colours(&BatterySnapshot { saver: true, ..at(60) });
-        assert_eq!(saver, colours(&at(20)));
+        assert_eq!(colours(&at(80)), charging, "enough is green without the charger too");
+        assert_eq!(saver, colours(&at(35)));
+        let steps = [100, 35, 20, 5].map(|p| colours(&at(p)));
+        assert!((1..4).all(|i| !steps[..i].contains(&steps[i])), "green, yellow, orange, red: {steps:?}");
         assert!(charging != saver && charging != colours(&at(5)) && saver != colours(&at(5)));
         assert_eq!(colours(&BatterySnapshot { on_ac: true, ..at(100) }), charging, "full and plugged in is green too, as in Windows");
     }
